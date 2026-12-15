@@ -2,6 +2,8 @@ import { listenTcp } from "../transport/tcp-server.js";
 import { readRequests } from "./request-listener.js";
 import { RequestParseError } from "./parser/request-parser.js";
 import { binary, empty, html, json, text } from "./response.js";
+import { serializeHead } from "./serializer.js";
+import { streamFile } from "../static/file-stream.js";
 
 function errorStatus(code) {
   switch (code) {
@@ -34,10 +36,20 @@ async function respond(handler, request) {
     json: (value, options) => prepare(json, [value], options),
     binary: (bytes, type, options) => prepare(binary, [bytes, type], options),
     empty: (options) => prepare(empty, [], options),
+    file(file, length, headers) {
+      if (response) throw new Error("Only one response is allowed");
+      const wire = serializeHead({ method, length, headers, close });
+      response = { wire, close, file, length: method === "HEAD" ? 0 : length };
+    },
   };
-  await handler(request, reply);
-  if (!response) throw new Error("Missing response");
-  return response;
+  try {
+    await handler(request, reply);
+    if (!response) throw new Error("Missing response");
+    return response;
+  } catch (error) {
+    await response?.file?.close();
+    throw error;
+  }
 }
 
 // Waiting for the write callback bounds outstanding writes to one per socket.
@@ -63,8 +75,15 @@ export async function listenHttp({ onRequest, limits, logger = console, ...trans
             logger.error("[Orbyte] Request handler failed");
             response = { wire: empty({ status: 500, close: true }), close: true };
           }
-          if (socket.destroyed) return;
-          await write(socket, response.wire);
+          try {
+            if (socket.destroyed) return;
+            await write(socket, response.wire);
+            if (response.file && response.length) {
+              await streamFile(response.file, response.length, (chunk) => write(socket, chunk));
+            }
+          } finally {
+            await response.file?.close();
+          }
           if (response.close) break;
         }
       } catch (error) {

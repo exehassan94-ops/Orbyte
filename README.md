@@ -13,9 +13,11 @@
 
 ### Current implementation
 
-Phase 5B adds [static file delivery](docs/architecture.md#static-file-delivery)
-for GET and HEAD. The server buffers files up to 8 MiB each by default.
-Streaming is planned for Phase 5C.
+Phase 5D verified [static file delivery](docs/architecture.md#static-file-delivery)
+in the in-app browser and tested concurrent requests and access restrictions.
+GET streams files in chunks of up to 64 KiB. HEAD returns metadata without reading file contents.
+The default file size limit remains 8 MiB. Configure `maxFileBytes` to serve
+larger files.
 
 ### Static files example
 
@@ -30,7 +32,8 @@ of the HTML, CSS, JavaScript and SVG in `examples/static-files/public/`.
 Append a port number to use another port. Stop the server with Ctrl+C
 before starting another example on the same port.
 
-Run `node --test tests/integration/static-server.test.js` to check delivery
+Run `node --test tests/integration/file-stream.test.js` to check streaming
+and cleanup, `node --test tests/integration/static-server.test.js` to check delivery
 and `node --test tests/security/path-validator.test.js` to check path validation.
 
 ### HTTP example

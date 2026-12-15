@@ -1,6 +1,6 @@
 # Orbyte architecture
 
-Orbyte parses HTTP/1.1 requests and writes buffered responses over TCP.
+Orbyte parses HTTP/1.1 requests and writes buffered or streamed responses over TCP.
 
 ## Static file delivery
 
@@ -30,10 +30,21 @@ responses set `X-Content-Type-Options: nosniff`. Everything in the root that
 passes the resolver can be served, including files with unknown extensions.
 Keep source code, credentials and untrusted uploads outside the public tree.
 
-The handler checks the open file's type, link count and size before allocating
-a buffer. The default limit is 8 MiB per file. The current serializer copies
-the payload into the response. HEAD reads the file too, then omits the body.
-Concurrent requests can therefore consume more than the per-file limit.
+The handler checks the open file's type, link count and size. The default
+limit is 8 MiB per file. The internal call `reply.file(handle, length, headers)`
+transfers ownership of the checked handle to the HTTP writer. It expects an
+already opened file and a trusted length. Use the static handler to resolve
+URL paths. HEAD and empty files require no reads of the payload.
+
+For GET, the writer sends the headers first and reuses a buffer of up to
+64 KiB. Each read waits for the prior socket write callback. This keeps a
+slow client from queuing a whole file and preserves pipelined response order.
+Socket buffers and other connection state consume additional memory.
+
+The writer stops at the length recorded when the file was opened, even if
+the file grows. If the file ends early, the connection closes because the
+headers have already been sent. The writer releases the handle on completion,
+handler failure, read or write failure, and disconnect.
 
 ## Static path resolution
 
@@ -88,7 +99,8 @@ request closure with Connection: close or the handler option `close: true`.
 Each socket awaits the handler and the write callback before dispatching the
 next request. This keeps replies ordered and limits pending writes to one.
 The HTTP transport keeps its writable side open after client EOF so a delayed
-reply can finish. Responses are held in memory in full. Streaming is pending.
+reply can finish. The standard response helpers buffer the complete response.
+Static files use the streaming path described above.
 
 Malformed requests get an empty 400 response by default. Specific failures
 can produce 413, 414, 431, 501 or 505. Handler exceptions and missing or
@@ -96,6 +108,17 @@ duplicate replies produce an empty 500. The server closes after these errors.
 The listener does not implement interim responses such as 100 Continue.
 
 ## Client verification
+
+For the static example, the in-app browser rendered the stylesheet and SVG.
+The JavaScript table showed the MIME type and byte count for all four assets
+on initial load and after clicking **Check headers again**. The reported sizes
+matched the files on disk.
+
+The static integration suite runs 16 concurrent GET and HEAD requests against
+those assets and checks each response against its file. Separate temporary
+fixtures verify that missing files, dotfiles, traversal attempts, directories
+without indexes and linked indexes return empty 404 responses for both methods.
+These checks assume the trusted directory described under static path resolution.
 
 The in-app browser rendered the basic example's “Welcome to Orbyte!” heading.
 On Windows, curl 8.21.0 received two 200 HTML responses over one connection.
@@ -159,7 +182,8 @@ ASCII string fields. Set-Cookie also accepts an array of strings. Header
 names are unique ignoring case. Orbyte generates Date and Content-Length.
 Use `close: true` to emit Connection: close. This flag only changes the bytes.
 Callers cannot override those fields or set Transfer-Encoding, Trailer,
-Keep-Alive or Upgrade. Only buffered responses are supported.
+Keep-Alive or Upgrade. The static writer calls `serializeHead` with the file
+length to apply the same rules without constructing a complete body Buffer.
 
 Pass `method: "HEAD"` with the equivalent GET body to advertise its byte
 length while omitting the payload. Informational responses, 204 and 304

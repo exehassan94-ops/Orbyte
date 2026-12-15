@@ -30,11 +30,11 @@ function appendHeaders(lines, headers) {
   }
 }
 
-// Serialize a complete buffered HTTP/1.1 response without touching a socket.
-export function serializeResponse({
+// Fixed-length streams and buffered responses share the same framing rules.
+export function serializeHead({
   status = 200,
   headers = {},
-  body = Buffer.alloc(0),
+  length,
   method = "GET",
   close = false,
 } = {}) {
@@ -43,23 +43,28 @@ export function serializeResponse({
   }
   if (typeof method !== "string" || !TOKEN.test(method)) throw new TypeError("Invalid method");
   if (typeof close !== "boolean") throw new TypeError("Expected a boolean close flag");
-  if (!Buffer.isBuffer(body)) throw new TypeError("Expected a Buffer body");
+  if (!Number.isSafeInteger(length) || length < 0) throw new RangeError("Invalid byte length");
   if (status === 101 || (method === "CONNECT" && status >= 200 && status < 300)) {
     throw new RangeError("Protocol switching and tunnels are unsupported");
   }
 
   const omitLength = status < 200 || status === 204 || status === 304;
-  if ((omitLength || status === 205) && body.length) {
+  if ((omitLength || status === 205) && length) {
     throw new RangeError("This status cannot carry a body");
   }
 
   const lines = ["HTTP/1.1 " + status + " " + (STATUS_CODES[status] ?? "")];
   lines.push("Date: " + new Date().toUTCString());
   appendHeaders(lines, headers);
-  if (!omitLength) lines.push("Content-Length: " + body.length);
+  if (!omitLength) lines.push("Content-Length: " + length);
   if (close) lines.push("Connection: close");
 
-  const head = Buffer.from(lines.join("\r\n") + "\r\n\r\n", "ascii");
+  return Buffer.from(lines.join("\r\n") + "\r\n\r\n", "ascii");
+}
+
+export function serializeResponse({ body = Buffer.alloc(0), method = "GET", ...options } = {}) {
+  if (!Buffer.isBuffer(body)) throw new TypeError("Expected a Buffer body");
+  const head = serializeHead({ ...options, method, length: body.length });
   // HEAD advertises the equivalent GET length but ends at the header boundary.
   if (method === "HEAD" || !body.length) return head;
   return Buffer.concat([head, body]);

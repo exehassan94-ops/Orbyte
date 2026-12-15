@@ -59,6 +59,22 @@ test("example assets reach TCP clients byte-for-byte with correct MIME types", a
   }
 });
 
+test("concurrent GET and HEAD requests keep asset metadata and bodies separate", async (t) => {
+  const request = await serve(t, example);
+  const files = ["index.html", "styles.css", "script.js", "orbit.svg"];
+  const assets = await Promise.all(files.map((file) => readFile(join(example, file))));
+  await Promise.all(Array.from({ length: 16 }, async (_, i) => {
+    const index = i % files.length;
+    const method = i % 8 < 4 ? "GET" : "HEAD";
+    const response = await request("/" + files[index] + "?v=" + i, method);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), mimeType(files[index]));
+    assert.equal(response.headers.get("Content-Length"), String(assets[index].length));
+    assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.deepEqual(response.body, method === "GET" ? assets[index] : Buffer.alloc(0));
+  }));
+});
+
 test("HEAD sends GET metadata without bytes and POST returns 405", async (t) => {
   const request = await serve(t, example);
   const head = await request("/", "HEAD");
@@ -101,9 +117,13 @@ test("no listings, hidden files, traversal or linked indexes", async (t) => {
   const request = await serve(t, root);
   for (const path of ["/", "/sub", "/sub/", "/missing", "/.env", "/link/",
     "/../outside/index.html", "/%2E%2E/outside/index.html", "/%2foutside"]) {
-    const result = await request(path);
-    assert.equal(result.status, 404, path);
-    assert.equal(result.body.length, 0);
+    for (const method of ["GET", "HEAD"]) {
+      const result = await request(path, method);
+      assert.equal(result.status, 404, path);
+      assert.equal(result.headers.get("Content-Length"), "0");
+      assert.equal(result.headers.has("Content-Type"), false);
+      assert.equal(result.body.length, 0);
+    }
   }
   assert.equal((await request("/%ff")).status, 400);
 });
