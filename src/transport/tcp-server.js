@@ -7,6 +7,7 @@ export async function listenTcp({
   maxConnections = 100,
   shutdownTimeoutMs = 5000,
   logger = console,
+  allowHalfOpen = false,
   onConnection,
 } = {}) {
   if (typeof onConnection !== "function") {
@@ -27,7 +28,7 @@ export async function listenTcp({
   }
 
   const sockets = new Set();
-  const server = createServer((socket) => {
+  const server = createServer({ allowHalfOpen }, (socket) => {
     const peer = `${socket.remoteAddress}:${socket.remotePort}`;
     sockets.add(socket);
     socket.on("error", (error) => {

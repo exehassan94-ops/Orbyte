@@ -13,11 +13,20 @@
 
 ### Current implementation
 
-Phase 4A adds a standalone [HTTP/1.1 response serializer](docs/architecture.md#response-serializer).
-Run `node --test tests/protocol/serializer.test.js` to verify its output bytes.
-The [request listener](docs/architecture.md#request-listener) handles fixed-length
-and chunked requests over TCP. It does not yet send serialized responses.
-The separate TCP example still echoes raw bytes.
+Phase 4C connects the [HTTP server](docs/architecture.md#http-server) to
+Orbyte's TCP transport, request parser and response serializer. Start the
+local example from the project root with Node.js 22+.
+
+```sh
+node examples/basic-server/server.js
+```
+
+The example serves **Welcome to Orbyte!** at http://127.0.0.1:8080/ and
+accepts GET and HEAD. Append a port number to change the port. Stop it
+with Ctrl+C before running the echo server on the same port. Automated
+tests use raw TCP clients. Browser and curl verification are pending.
+
+### TCP echo example
 
 Start the example in one terminal from the project root with Node.js 22+.
 

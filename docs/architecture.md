@@ -1,7 +1,68 @@
 # Orbyte architecture
 
-Orbyte receives HTTP/1.1 requests over TCP and can serialize responses in memory.
-Writing those responses to the socket is planned for Phase 4C.
+Orbyte parses HTTP/1.1 requests and writes buffered responses over TCP.
+
+## HTTP server
+
+```js
+import { listenHttp } from "./src/http/http-server.js";
+
+const server = await listenHttp({
+  port: 8080,
+  onRequest(request, reply) {
+    reply.json({ path: request.path });
+  },
+});
+process.once("SIGINT", () => server.close());
+```
+
+`listenHttp` accepts the same transport and parser options as `listenRequests`.
+Call one of `reply.text`, `reply.html`, `reply.json`, `reply.binary` or
+`reply.empty` exactly once before the handler resolves. These methods use
+the response helper arguments below and prepare one final response.
+The server supplies the original method for HEAD handling. Either peer can
+request closure with Connection: close or the handler option `close: true`.
+
+Each socket awaits the handler and the write callback before dispatching the
+next request. This keeps replies ordered and limits pending writes to one.
+The HTTP transport keeps its writable side open after client EOF so a delayed
+reply can finish. Responses are held in memory in full. Streaming is pending.
+
+Malformed requests get an empty 400 response by default. Specific failures
+can produce 413, 414, 431, 501 or 505. Handler exceptions and missing or
+duplicate replies produce an empty 500. The server closes after these errors.
+The listener does not implement interim responses such as 100 Continue.
+
+## Response helpers
+
+Each helper returns a complete HTTP/1.1 response Buffer. The helper prepares
+the body and selects Content-Type. The shared serializer calculates byte
+lengths and applies status and HEAD rules.
+
+```js
+import { text, html, json, binary, empty } from "./src/http/response.js";
+
+const greeting = text("Welcome to Orbyte!");
+const page = html("<h1>Orbyte</h1>");
+const created = json({ id: 42 }, { status: 201, headers: { Location: "/items/42" } });
+const download = binary(Buffer.from([0, 255]), "application/octet-stream");
+const noContent = empty();
+console.log(greeting.toString());
+```
+
+Pass an optional final object with `status`, `headers`, `method` and `close`.
+For example, `text("Hello", { method: "HEAD" })` advertises five bytes and
+omits the body. The helpers reserve Content-Type. Use the serializer directly
+for custom representation headers.
+
+- `text` and `html` encode strings as UTF-8. HTML markup is passed through
+  unchanged. Escape untrusted values before inserting them into markup.
+- `json` uses JSON.stringify and UTF-8. It throws for circular structures
+  and top-level values such as undefined that produce no JSON.
+- `binary(buffer, type, options)` accepts a Buffer and a bare media type
+  such as `image/png`. Omit the type or pass undefined for `application/octet-stream`.
+- `empty(options)` defaults to 204 without Content-Type. The other helpers
+  default to 200.
 
 ## Response serializer
 
