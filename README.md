@@ -13,13 +13,51 @@
 
 ### Current implementation
 
+Phase 6E verified the [router](docs/architecture.md#routing) in the browser,
+with curl and over concurrent TCP connections.
+
+### Routing example
+
+Run the example from the project root with Node.js 22+.
+
+```sh
+node examples/routing/server.js
+```
+
+Open http://127.0.0.1:8080/ and follow the links to compare exact and dynamic
+routes. The nested route returns both IDs and all repeated tag values.
+To try a POST from another PowerShell terminal, run
+`curl.exe --data-binary Orbyte http://127.0.0.1:8080/echo`.
+The example echoes text without storing it. Stop it with Ctrl+C or append
+a port number to the startup command to use a different port.
+
+### Creating a routed server
+
+The private package supports self-imports from ES modules inside this repository.
+Run this example from a root-level `.mjs` file with Node.js 22+.
+
+```js
+import { createServer } from "orbyte-server";
+
+const app = createServer();
+app.get("/", (req, res) => res.send("Welcome to Orbyte!"));
+app.get("/users/:id", (req, res) => res.json({ id: req.params.id }));
+app.post("/users", (req, res) => res.status(201).json({ name: req.body.toString() }));
+
+await app.listen(8080);
+process.once("SIGINT", () => app.close());
+```
+
+Run `node --test tests/unit/router.test.js tests/integration/routing.test.js`
+to check matching and dispatch over TCP. The package is unpublished.
+
+### Static files example
+
 Phase 5D verified [static file delivery](docs/architecture.md#static-file-delivery)
 in the in-app browser and tested concurrent requests and access restrictions.
 GET streams files in chunks of up to 64 KiB. HEAD returns metadata without reading file contents.
 The default file size limit remains 8 MiB. Configure `maxFileBytes` to serve
 larger files.
-
-### Static files example
 
 With Node.js 22+, run the following command from the project root.
 
@@ -685,13 +723,9 @@ The website should eventually be served by Orbyte itself.
 
 Visual identity:
 
-- Primary background: Near-black.
-- Secondary background: Charcoal.
-- Primary text: Off-white.
-- Secondary text: Muted gray.
-- Accent: Restrained gold.
-- Borders: Subtle charcoal.
-- Typography: Modern, readable developer-oriented fonts.
+- `#101211` Terminal Black
+- `#DADDD5` Silver Ash
+- `#B6F500` Electric Lime
 
 STRICTLY PROHIBITED:
 

@@ -4,6 +4,7 @@
   "private": true,
   "description": "An independent HTTP/1.1 server engine built on TCP sockets.",
   "type": "module",
+  "exports": "./src/index.js",
   "engines": {
     "node": ">=22"
   },

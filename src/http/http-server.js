@@ -21,9 +21,13 @@ function errorStatus(code) {
 async function respond(handler, request) {
   const { method, close } = request;
   let response;
+  let selectedStatus;
   function prepare(format, args, options = {}) {
     if (response) throw new Error("Only one response is allowed");
     const settings = { ...options, method };
+    if (selectedStatus !== undefined && settings.status === undefined) {
+      settings.status = selectedStatus;
+    }
     if (settings.status < 200) throw new RangeError("Expected a final status");
     if (close) settings.close = true;
     const wire = format(...args, settings);
@@ -31,6 +35,20 @@ async function respond(handler, request) {
   }
 
   const reply = {
+    status(code) {
+      if (response) throw new Error("Response already prepared");
+      if (!Number.isInteger(code) || code < 200 || code > 599) {
+        throw new RangeError("Expected a final HTTP status from 200 to 599");
+      }
+      selectedStatus = code;
+      return reply;
+    },
+    send(value, options) {
+      if (typeof value === "string") return reply.text(value, options);
+      if (Buffer.isBuffer(value)) return reply.binary(value, undefined, options);
+      if (value === undefined) return reply.empty(options);
+      return reply.json(value, options);
+    },
     text: (value, options) => prepare(text, [value], options),
     html: (value, options) => prepare(html, [value], options),
     json: (value, options) => prepare(json, [value], options),

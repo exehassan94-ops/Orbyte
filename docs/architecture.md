@@ -2,6 +2,86 @@
 
 Orbyte parses HTTP/1.1 requests and writes buffered or streamed responses over TCP.
 
+## Routing
+
+### Verification
+
+The [routing example](../examples/routing/server.js) registers the dynamic
+user path before the exact profile path. The in-app browser rendered the
+index and followed `/users/42/posts/7?tag=tcp&tag=http`, returning
+`{"id":"42","postId":"7","tags":["tcp","http"]}`. Curl confirmed that
+`/users/me` selects the exact handler and reused one connection for four
+requests. It also verified POST, HEAD, OPTIONS, 404 and 405 responses.
+
+The routing integration suite holds 16 handlers open together to check
+request isolation. A separate pipelined test checks ordered replies across
+a missing route and a handler failure, then confirms dispatch stops at 500.
+Throughput measurement remains scheduled for Phase 10.
+
+### Server API
+
+Import `createServer` from `orbyte-server` within this package. The app owns
+one router and uses `listenHttp` for parsing, ordered dispatch and writing.
+Register handlers with `app.get`, `app.post`, `app.put`, `app.patch`, `app.delete`,
+`app.head` and `app.options`. Each accepts a path and a handler and returns
+the app. The handler receives the parsed request and reply. `req.params`
+contains decoded captures or an empty object. `req.query` is URLSearchParams
+and `req.body` remains a Buffer. HEAD fallback preserves `req.method`.
+
+The response methods below also support `res.status(201).json(value)`.
+An explicit status in the final helper options takes priority. `res.send`
+uses text for strings, binary for Buffers, an empty response for undefined
+and JSON for other values. Use `res.html` for markup. Prepare exactly one
+reply before the handler completes.
+
+`createServer({ host, port, limits })` accepts the listener settings. By
+default the app binds to 127.0.0.1 on port 8080. Await `app.listen()` or
+`app.listen(port, callback)`. Port 0 selects an available port. The optional
+callback receives the bound address. The returned handle exposes `address`,
+`activeConnections` and `close()`. Await `app.close()` before restarting.
+
+### Matching rules
+
+Create a separate `Router` for each route table. This example runs in an ES
+module at the project root without opening a socket.
+
+```js
+import { Router } from "./src/router/router.js";
+
+const router = new Router();
+router.register("GET", "/users", (request, reply) => reply.json([]));
+const route = router.match("GET", "/users");
+console.log(route.path); // /users
+```
+
+`register(method, path, handler)` returns the router for chaining. It accepts
+GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS in uppercase. A second
+registration for the same method and path throws and preserves the original.
+Paths must start with a slash and exclude query strings and fragments.
+
+Use `router.match(request.method, request.path)` with the parsed request.
+Exact paths win. Dynamic patterns such as `/users/:id` match one nonempty
+segment per parameter. The first differing literal segment wins over a
+parameter, independent of registration order. Path selection precedes method
+selection. Equivalent patterns for one method are rejected. Names begin with
+a letter or underscore and may then include digits. Names must be unique.
+Case, trailing slashes and percent escapes are significant. Query values
+remain available on `request.query`. A match returns a frozen record with
+`method`, `path` and `handler`. A miss returns `null`.
+
+Dynamic matches also include a frozen, null-prototype `params` object. Values
+are decoded once after splitting. An encoded slash stays inside the captured
+value. Treat values as untrusted. Invalid UTF-8 raises URIError in `match`.
+
+`resolve(method, path)` adds HTTP policy. It returns a matched record or
+an automatic response with a status and optional headers. Explicit HEAD
+and OPTIONS handlers take priority. HEAD otherwise uses GET. Automatic
+OPTIONS returns 204 with Allow. For OPTIONS * the parser supplies a null
+path and Allow covers all registered methods plus implicit methods.
+A missing resource returns 404. A supported but disallowed method returns
+405 with Allow. Unimplemented methods return 501. Decoding errors during
+parameter extraction produce 400. See [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.6).
+
 ## Static file delivery
 
 Create a handler once at startup. For example, from the repository root
