@@ -13,9 +13,30 @@
 
 ### Current implementation
 
-Phase 4C connects the [HTTP server](docs/architecture.md#http-server) to
-Orbyte's TCP transport, request parser and response serializer. Start the
-local example from the project root with Node.js 22+.
+Phase 5B adds [static file delivery](docs/architecture.md#static-file-delivery)
+for GET and HEAD. The server buffers files up to 8 MiB each by default.
+Streaming is planned for Phase 5C.
+
+### Static files example
+
+With Node.js 22+, run the following command from the project root.
+
+```sh
+node examples/static-files/server.js
+```
+
+Open http://127.0.0.1:8080/ to inspect the content types and byte counts
+of the HTML, CSS, JavaScript and SVG in `examples/static-files/public/`.
+Append a port number to use another port. Stop the server with Ctrl+C
+before starting another example on the same port.
+
+Run `node --test tests/integration/static-server.test.js` to check delivery
+and `node --test tests/security/path-validator.test.js` to check path validation.
+
+### HTTP example
+
+Start the [HTTP server](docs/architecture.md#http-server) from the project
+root with Node.js 22+.
 
 ```sh
 node examples/basic-server/server.js
@@ -23,8 +44,11 @@ node examples/basic-server/server.js
 
 The example serves **Welcome to Orbyte!** at http://127.0.0.1:8080/ and
 accepts GET and HEAD. Append a port number to change the port. Stop it
-with Ctrl+C before running the echo server on the same port. Automated
-tests use raw TCP clients. Browser and curl verification are pending.
+with Ctrl+C before running the echo server on the same port.
+
+Run `node --test tests/integration/curl.test.js` to repeat the curl checks.
+The test starts its own server and skips when curl is unavailable.
+See the [verification notes](docs/architecture.md#client-verification) for details.
 
 ### TCP echo example
 

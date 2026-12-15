@@ -15,7 +15,7 @@ function errorStatus(code) {
   }
 }
 
-// Bind method and connection policy before application code sees the request.
+
 async function respond(handler, request) {
   const { method, close } = request;
   let response;

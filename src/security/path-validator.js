@@ -1,0 +1,99 @@
+import { lstat, realpath, stat } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
+
+const DEVICE =
+  /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i;
+const INVALID = /[\x00-\x1f\x7f<>:"/\\|?*]/;
+
+export class StaticPathError extends Error {
+  constructor(code) {
+    super(code);
+    this.name = "StaticPathError";
+    this.code = code;
+  }
+}
+
+function decodeSegment(encoded) {
+  let name;
+  try {
+    name = decodeURIComponent(encoded);
+  } catch {
+    throw new StaticPathError("INVALID_PATH");
+  }
+  // Validate before joining so path normalization cannot hide dot segments.
+  if (
+    !name ||
+    name.startsWith(".") ||
+    /[. ]$/.test(name) ||
+    INVALID.test(name) ||
+    DEVICE.test(name) ||
+    /%[0-9a-f]{2}/i.test(name)
+  ) {
+    throw new StaticPathError("PATH_FORBIDDEN");
+  }
+  return name;
+}
+
+function segments(path) {
+  if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path)) {
+    throw new StaticPathError("INVALID_PATH");
+  }
+  if (path === "/") return [];
+  const parts = path.slice(1).split("/");
+  if (path.endsWith("/")) parts.pop();
+  if (parts.length > 64) throw new StaticPathError("PATH_TOO_DEEP");
+  return parts.map(decodeSegment);
+}
+
+// Configure once with a trusted, stable directory. No file contents are read.
+export async function createPathResolver(root) {
+  if (typeof root !== "string" || !root.trim())
+    throw new TypeError("Expected a static root");
+  const base = await realpath(resolve(root));
+  if (!(await stat(base)).isDirectory())
+    throw new TypeError("Static root must be a directory");
+
+  return async function resolveStaticPath(path) {
+    const parts = segments(path);
+    let current = base;
+    let directory = true;
+    try {
+      for (const name of parts) {
+        if (!directory) throw new StaticPathError("NOT_FOUND");
+        current = join(current, name);
+        const entry = await lstat(current);
+        directory = entry.isDirectory();
+        if (
+          entry.isSymbolicLink() ||
+          (!directory && (!entry.isFile() || entry.nlink > 1))
+        ) {
+          throw new StaticPathError("PATH_FORBIDDEN");
+        }
+      }
+      if (!directory && path.endsWith("/"))
+        throw new StaticPathError("NOT_FOUND");
+
+      // Require the canonical path to match the validated components exactly.
+      const canonical = await realpath(current);
+      if (relative(base, canonical) !== parts.join(sep)) {
+        throw new StaticPathError("PATH_FORBIDDEN");
+      }
+      return { path: canonical, kind: directory ? "directory" : "file" };
+    } catch (error) {
+      if (error instanceof StaticPathError) throw error;
+      switch (error.code) {
+        case "ENOENT":
+        case "ENOTDIR":
+          throw new StaticPathError("NOT_FOUND");
+        case "ENAMETOOLONG":
+          throw new StaticPathError("INVALID_PATH");
+        case "EPERM":
+        case "EACCES":
+        case "ELOOP":
+          throw new StaticPathError("PATH_FORBIDDEN");
+        default:
+          throw new StaticPathError("FILESYSTEM_ERROR");
+      }
+    }
+  };
+}

@@ -1,0 +1,11 @@
+:root { color-scheme: dark; background: #111110; color: #f5f3ed; font: 17px/1.55 system-ui, sans-serif; }
+main { width: min(92%, 42rem); margin: 10vh auto; }
+header { display: flex; align-items: center; gap: .75rem; font-weight: 650; }
+h1 { margin: 3rem 0 .5rem; font-size: clamp(2.5rem, 8vw, 4rem); line-height: 1.1; letter-spacing: -.055em; }
+p { color: #bdbbb5; max-width: 52ch; }
+table { width: 100%; margin: 2rem 0; border-collapse: collapse; font: clamp(.68rem, 2.9vw, .9rem) monospace; }
+th, td { text-align: left; border-bottom: 1px solid #373632; padding: 1rem 0; }
+th:last-child, td:last-child { text-align: right; }
+thead { color: #d9bc7b; }
+button { border: 1px solid #74603c; padding: .75rem 1rem; color: #e4c88e; background: #1c1b18; border-radius: .4rem; cursor: pointer; }
+button:hover, button:focus-visible { border-color: #e4c88e; }

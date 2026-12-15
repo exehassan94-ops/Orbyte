@@ -2,6 +2,68 @@
 
 Orbyte parses HTTP/1.1 requests and writes buffered responses over TCP.
 
+## Static file delivery
+
+Create a handler once at startup. For example, from the repository root
+in an ES module, serve only the example's public directory.
+
+```js
+import { listenHttp } from "./src/http/http-server.js";
+import { createStaticHandler } from "./src/static/static-server.js";
+
+const onRequest = await createStaticHandler("./examples/static-files/public", {
+  maxFileBytes: 8 * 1024 * 1024,
+});
+const server = await listenHttp({ port: 8080, onRequest });
+process.once("SIGINT", () => server.close());
+```
+
+GET and HEAD use the parsed path without the query. A trailing slash selects
+`index.html` through the same path resolver. A directory without a trailing
+slash returns 404. There are no directory listings or redirects. Missing,
+blocked and oversized files return an empty 404. Malformed path encoding
+returns 400. Other methods return 405 with an Allow header.
+
+`mimeType(filename)` in `src/static/mime-types.js` uses the final extension
+case-insensitively and defaults to `application/octet-stream`. Successful
+responses set `X-Content-Type-Options: nosniff`. Everything in the root that
+passes the resolver can be served, including files with unknown extensions.
+Keep source code, credentials and untrusted uploads outside the public tree.
+
+The handler checks the open file's type, link count and size before allocating
+a buffer. The default limit is 8 MiB per file. The current serializer copies
+the payload into the response. HEAD reads the file too, then omits the body.
+Concurrent requests can therefore consume more than the per-file limit.
+
+## Static path resolution
+
+Call `await createPathResolver(root)` from `src/security/path-validator.js`
+once with a trusted, existing directory dedicated to public assets. The
+configured directory's canonical location becomes the root. Pass the returned
+function the original `request.path` from Orbyte, before any URL decoding or
+normalization. Keep the query separate.
+
+The result of `await resolvePath(request.path)` is an internal object with
+an absolute `path` and a `kind` of `file` or `directory`. A directory result
+does not list entries or select an index. Never expose local paths to clients.
+The static handler opens the resolved file and closes it after reading.
+
+The resolver decodes each component once and limits nesting to 64 components.
+It rejects dot-prefixed names, empty interior components, encoded separators,
+residual percent escapes, controls, reserved Windows names and ambiguous
+trailing dots or spaces. It checks each component for links, excludes
+multiply linked files and special files, and compares the canonical path
+with the validated components. See [Windows naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
+
+Request failures use `StaticPathError` with code `INVALID_PATH`, `PATH_TOO_DEEP`,
+`PATH_FORBIDDEN`, `NOT_FOUND` or `FILESYSTEM_ERROR`. Configuration failures
+occur when creating the resolver and should stop static server setup.
+
+Keep the root and its ancestors protected from untrusted writes. Validation
+and a later file open are separate operations. A concurrent replacement
+can invalidate the result, so the resolver alone cannot isolate a writable
+upload area. Do not cache resolved paths as authorization to read files.
+
 ## HTTP server
 
 ```js
@@ -32,6 +94,18 @@ Malformed requests get an empty 400 response by default. Specific failures
 can produce 413, 414, 431, 501 or 505. Handler exceptions and missing or
 duplicate replies produce an empty 500. The server closes after these errors.
 The listener does not implement interim responses such as 100 Continue.
+
+## Client verification
+
+The in-app browser rendered the basic example's “Welcome to Orbyte!” heading.
+On Windows, curl 8.21.0 received two 200 HTML responses over one connection.
+The basic example rejected POST with 405 and advertised GET and HEAD in Allow.
+
+The curl integration test uses a separate loopback server on an assigned port.
+It checks HTML, connection reuse, HEAD metadata, a 201 JSON response to POST,
+and a 400 response with connection closure for a missing Host. The test runs
+with `npm test` when curl is installed. Raw TCP tests cover message boundaries
+and pipelining. These checks cover selected HTTP/1.1 behaviors only.
 
 ## Response helpers
 
