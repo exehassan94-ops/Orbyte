@@ -13,13 +13,11 @@
 
 ### Current implementation
 
-Phase 3D provides standalone HTTP/1.1 parsers for the
-[request line](docs/architecture.md#request-line-parser),
-[headers](docs/architecture.md#header-parser) and
-[fixed-length and chunked bodies](docs/architecture.md#body-parser). Run
-`node --test tests/protocol/chunk-decoder.test.js` to test chunked decoding.
-The TCP example still echoes raw bytes. Socket integration,
-HTTP responses and the framework API remain planned.
+Phase 4A adds a standalone [HTTP/1.1 response serializer](docs/architecture.md#response-serializer).
+Run `node --test tests/protocol/serializer.test.js` to verify its output bytes.
+The [request listener](docs/architecture.md#request-listener) handles fixed-length
+and chunked requests over TCP. It does not yet send serialized responses.
+The separate TCP example still echoes raw bytes.
 
 Start the example in one terminal from the project root with Node.js 22+.
 

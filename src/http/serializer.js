@@ -1,0 +1,66 @@
+import { STATUS_CODES } from "./status-codes.js";
+
+const TOKEN = /^[!#$%&'*+.^_|\x60~0-9A-Za-z-]+$/;
+const MANAGED = new Set([
+  "date", "content-length", "transfer-encoding", "trailer", "connection", "keep-alive", "upgrade",
+]);
+
+function appendHeaders(lines, headers) {
+  if (!headers || typeof headers !== "object" ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(headers))) {
+    throw new TypeError("Expected a plain response headers object");
+  }
+
+  const seen = new Set();
+  for (const [name, value] of Object.entries(headers)) {
+    if (!TOKEN.test(name)) throw new TypeError("Invalid response header name");
+    const key = name.toLowerCase();
+    if (MANAGED.has(key)) throw new TypeError("Reserved response header: " + name);
+    if (seen.has(key)) throw new TypeError("Duplicate response header: " + name);
+    seen.add(key);
+
+    // Each cookie requires its own field line, never a comma-joined list.
+    const values = key === "set-cookie" && Array.isArray(value) ? value : [value];
+    for (const item of values) {
+      if (typeof item !== "string" || /[^\t\x20-\x7e]/.test(item)) {
+        throw new TypeError("Invalid response header value for " + name);
+      }
+      lines.push(name + ": " + item);
+    }
+  }
+}
+
+// Serialize a complete buffered HTTP/1.1 response without touching a socket.
+export function serializeResponse({
+  status = 200,
+  headers = {},
+  body = Buffer.alloc(0),
+  method = "GET",
+  close = false,
+} = {}) {
+  if (!Number.isInteger(status) || status < 100 || status > 599) {
+    throw new RangeError("Expected an HTTP status from 100 to 599");
+  }
+  if (typeof method !== "string" || !TOKEN.test(method)) throw new TypeError("Invalid method");
+  if (typeof close !== "boolean") throw new TypeError("Expected a boolean close flag");
+  if (!Buffer.isBuffer(body)) throw new TypeError("Expected a Buffer body");
+  if (status === 101 || (method === "CONNECT" && status >= 200 && status < 300)) {
+    throw new RangeError("Protocol switching and tunnels are unsupported");
+  }
+
+  const omitLength = status < 200 || status === 204 || status === 304;
+  if ((omitLength || status === 205) && body.length) {
+    throw new RangeError("This status cannot carry a body");
+  }
+
+  const lines = ["HTTP/1.1 " + status + " " + (STATUS_CODES[status] ?? "")];
+  lines.push("Date: " + new Date().toUTCString());
+  appendHeaders(lines, headers);
+  if (!omitLength) lines.push("Content-Length: " + body.length);
+  if (close) lines.push("Connection: close");
+
+  const head = Buffer.from(lines.join("\r\n") + "\r\n\r\n", "ascii");
+  // HEAD advertises the equivalent GET length but ends at the header boundary.
+  if (method === "HEAD" || !body.length) return head;
+  return Buffer.concat([head, body]);
+}

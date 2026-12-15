@@ -1,7 +1,38 @@
 # Orbyte architecture
 
-The TCP transport and standalone HTTP/1.1 parsers for request lines, headers
-and fixed-length and chunked bodies are implemented. Socket integration is planned.
+Orbyte receives HTTP/1.1 requests over TCP and can serialize responses in memory.
+Writing those responses to the socket is planned for Phase 4C.
+
+## Response serializer
+
+Call `serializeResponse` from an ES module in the project root to produce a
+Buffer containing the status line, headers, blank line and optional body.
+
+```js
+import { serializeResponse } from "./src/http/serializer.js";
+
+const wire = serializeResponse({
+  status: 200,
+  headers: { "Content-Type": "text/plain; charset=utf-8" },
+  body: Buffer.from("Welcome to Orbyte!"),
+});
+console.log(wire.toString());
+```
+
+The default response is 200 with an empty body. Supply a plain object of
+ASCII string fields. Set-Cookie also accepts an array of strings. Header
+names are unique ignoring case. Orbyte generates Date and Content-Length.
+Use `close: true` to emit Connection: close. This flag only changes the bytes.
+Callers cannot override those fields or set Transfer-Encoding, Trailer,
+Keep-Alive or Upgrade. Only buffered responses are supported.
+
+Pass `method: "HEAD"` with the equivalent GET body to advertise its byte
+length while omitting the payload. Informational responses, 204 and 304
+omit Content-Length. Status 205 emits length zero. All require an empty body.
+Status 101 and successful CONNECT responses are unsupported. Unknown integer
+statuses within 100–599 use an empty reason phrase. See
+[RFC 9112 status lines](https://www.rfc-editor.org/rfc/rfc9112.html#section-4)
+and [RFC 9110 Content-Length](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6).
 
 ## From sockets to HTTP
 
@@ -40,6 +71,43 @@ The result exposes `address` (including the assigned port), `activeConnections`
 and `close()`. Awaiting `close()` stops new accepts and waits for socket cleanup.
 At the deadline, remaining sockets are destroyed and unfinished writes may be lost.
 Repeated calls share the same shutdown promise.
+
+## Request listener
+
+Use the receive-only listener from an ES module in the project root.
+
+```js
+import { listenRequests } from "./src/http/request-listener.js";
+
+const server = await listenRequests({
+  port: 8080,
+  limits: { maxBodyBytes: 1024 * 1024 },
+  onRequest(request) {
+    console.log(request.method, request.body.length);
+  },
+});
+process.once("SIGINT", () => server.close());
+```
+
+`listenRequests` takes the TCP options above, replacing `onConnection` with
+`onRequest`. The optional `limits` object accepts `maxLineBytes`, `maxHeaderBytes`,
+`maxFields` and `maxBodyBytes`. Each connection gets its own parser. Handlers
+run in order on that connection and can be asynchronous. A close token in
+Connection ends dispatch after the current request. Malformed input ends
+the affected connection. No HTTP response or error status is sent yet.
+
+For direct use, create one `RequestParser` from `src/http/parser/request-parser.js`
+per stream. Pass limits directly to its constructor. Call `push(buffer)` until
+it returns `{ request, remainder }` instead of `null`. Feed nonempty remainders
+back before reading more bytes unless `request.close` is true. Call `end()`
+at EOF. A `RequestParseError` retains the stage error as `cause` and exposes
+its `code`. Discard that parser and any unconsumed bytes after an error.
+
+The request contains `method`, `target`, `path`, `version`, `rawQuery`, `query`,
+`headers`, `body`, `trailers` and `close`. The original query is preserved in
+`rawQuery`. The decoded `URLSearchParams` view treats plus as space and retains
+repeated keys via `request.query.getAll("id")`. Headers and trailers remain
+separate Maps. The body is a Buffer.
 
 ## Request-line parser
 
