@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+.nyc_output/
+*.log
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+.DS_Store
+Thumbs.db

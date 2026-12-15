@@ -1,0 +1,194 @@
+# Orbyte architecture
+
+The TCP transport and standalone HTTP/1.1 parsers for request lines, headers
+and fixed-length and chunked bodies are implemented. Socket integration is planned.
+
+## From sockets to HTTP
+
+The operating system handles TCP delivery and ordering. Orbyte uses
+`node:net` to listen on a host and port. Each accepted connection gives
+Orbyte a socket, a two-way stream of bytes. An echo server and a separate TCP
+client will test reads, writes and connection cleanup before HTTP is introduced.
+
+TCP preserves byte order without preserving the boundaries between writes.
+For example, the header terminator `\r\n\r\n` can arrive across two reads.
+A single read can also contain a complete request and part of the next one.
+The parser must retain unfinished bytes for that connection and consume only
+the bytes belonging to the current message.
+
+## TCP transport API
+
+Import `listenTcp` from `src/transport/tcp-server.js`. Await
+`listenTcp({ onConnection })` to start a listener. A bind failure rejects the
+promise. The required callback receives a connected `net.Socket` and owns the
+stream processing. Throws or rejections from that callback close the affected
+socket. Handle later event callback errors at their source.
+
+The example pipes the socket back to itself so slow readers apply backpressure.
+The client finishes writing and compares the reply byte by byte until EOF.
+Echo behavior lives entirely in the example.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| host | 127.0.0.1 | Bind locally by default |
+| port | 8080 | Use 0 for an OS-assigned port |
+| maxConnections | 100 | Limit concurrent sockets |
+| shutdownTimeoutMs | 5000 | Time allowed for existing clients to finish |
+| logger | console | Provide info and error methods for lifecycle logging |
+
+The result exposes `address` (including the assigned port), `activeConnections`
+and `close()`. Awaiting `close()` stops new accepts and waits for socket cleanup.
+At the deadline, remaining sockets are destroyed and unfinished writes may be lost.
+Repeated calls share the same shutdown promise.
+
+## Request-line parser
+
+Create one `RequestLineParser` from `src/http/parser/request-line.js` per request
+line. Feed it raw Buffers with `push(chunk)`. It scans each incoming byte once
+until CRLF and copies partial input into a bounded buffer. The default
+`maxLineBytes` is 8192 including CRLF. A line that cannot fit fails immediately.
+
+```js
+import { RequestLineParser } from "./src/http/parser/request-line.js";
+
+const parser = new RequestLineParser();
+parser.push(Buffer.from("GET /users?id=42 HTTP/1.1\r")); // null, waiting for LF
+const result = parser.push(Buffer.from("\nHost: localhost\r\n"));
+// result.path is "/users", result.query is "id=42".
+// result.remainder contains the untouched Host header bytes.
+```
+
+The result also includes the case-sensitive `method`, original `target` and
+`version` ("1.1"). The raw query preserves duplicate keys and percent escapes.
+An absent query is `null`. The remainder shares the final input buffer.
+Pass it to the header parser before reading more bytes. Only begin a
+new request line once the entire previous message has been consumed.
+
+Call `end()` at EOF to detect truncation. An empty stream closes cleanly.
+Malformed, unsupported or oversized input throws `RequestLineError` with a
+`code`. Discard the parser after a result or error.
+
+Phase 3A requires single spaces, CRLF, HTTP/1.1 and a method matching the
+[RFC 9110 token grammar](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2).
+It supports origin-form paths and `OPTIONS *` (null path and query).
+Absolute-form and CONNECT authority-form remain unsupported. See
+[RFC 9112 section 3](https://www.rfc-editor.org/rfc/rfc9112.html#section-3)
+for the full request-line rules.
+
+## Header parser
+
+After a successful request line, create one `HeaderParser` from
+`src/http/parser/header-parser.js`. Start with `parser.push(result.remainder)`
+using a fresh header parser and the request-line result. Feed subsequent
+Buffers while the return value is `null`. At the empty CRLF line the parser
+returns `{ headers, remainder }`. The remainder shares the last input buffer
+and may hold body bytes or another request. Pass it to the body parser first.
+
+Use `headers.get("host")[0]` to read the host. This Map uses lowercase names
+and arrays of Latin-1 strings in arrival order for each name. It removes only
+leading and trailing spaces and tabs. It rejects folded lines and whitespace
+before the colon. Each line counts toward `maxFields` (default 100).
+`maxHeaderBytes` (default 16384) includes all header CRLFs and the final blank
+line, excluding the request line and any trailing bytes.
+
+Orbyte currently requires one nonempty Host. It accepts a restricted set of
+ASCII names, IPv4 and bracketed IPv6, with an optional one-to-five-digit port
+up to 65535. This checks syntax only. Repeated Content-Length or Transfer-Encoding
+fields and combinations of the two are rejected. Content-Length remains a
+decimal string until the body parser checks its size. Only a single chunked
+transfer coding is recognized.
+
+At EOF call `end()` to detect incomplete headers. Discard the parser after a
+result or a `HeaderError`. Its `code` identifies the failure.
+See [RFC 9112 sections 3 and 5](https://www.rfc-editor.org/rfc/rfc9112.html#section-5)
+and [RFC 9110 field values](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.5).
+
+## Body parser
+
+Create one `BodyParser` per completed header section. Pass the lowercase
+header Map from `HeaderParser` and immediately push its remainder, even when
+empty. Without Transfer-Encoding, an absent or zero Content-Length means
+the request ends at the headers. See [RFC 9112 section 6.3](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3).
+
+```js
+import { HeaderParser } from "./src/http/parser/header-parser.js";
+import { BodyParser } from "./src/http/parser/body-parser.js";
+
+const section = new HeaderParser().push(
+  Buffer.from("Host: localhost\r\nContent-Length: 5\r\n\r\nhe")
+);
+const parser = new BodyParser(section.headers, { maxBodyBytes: 1024 });
+parser.push(section.remainder); // null
+const { body, remainder } = parser.push(Buffer.from("lloGET /"));
+// body contains "hello" and remainder contains "GET /".
+```
+
+Keep pushing Buffers while the result is `null`. The parser counts bytes,
+copies the body into its own Buffer and returns a view of the unused input.
+The default `maxBodyBytes` is 1 MiB per request. Oversized declarations fail
+before buffering. Memory grows with received data up to the declared length.
+The full body stays in memory. No text or JSON decoding occurs.
+
+Call `end()` at EOF. Truncation raises `BodyError` with code `INCOMPLETE_BODY`.
+Discard the parser after a result or error.
+
+### Chunked bodies
+
+With `Transfer-Encoding: chunked`, the same `BodyParser` decodes hexadecimal
+chunk sizes and copies exactly that many data bytes per chunk. It validates
+extension syntax and ignores extension values. Completion requires a zero
+chunk and the blank line ending the trailer section.
+
+```js
+import { BodyParser } from "./src/http/parser/body-parser.js";
+
+const parser = new BodyParser(new Map([["transfer-encoding", ["chunked"]]]));
+parser.push(Buffer.from("5\r\nHello\r\n")); // null
+const result = parser.push(Buffer.from("6\r\n World\r\n0\r\nX-Note: done\r\n\r\n"));
+// result.body.toString() is "Hello World"
+// result.trailers.get("x-note") is ["done"]
+```
+
+The chunked result includes a separate `trailers` Map. Never merge these
+values into the request headers. The decoder rejects fields such as Host,
+Content-Length and Transfer-Encoding in trailers. Other transfer codings
+and combinations with Content-Length are unsupported.
+
+`maxBodyBytes` applies to the total decoded payload. Orbyte also limits
+framing to 64 KiB per message, including size lines, extensions, delimiters
+and trailers. Each size or trailer line allows 8192 bytes before CRLF.
+At most 100 trailer fields are accepted. These fixed limits can reject
+messages with many tiny chunks even when the decoded payload fits.
+See [RFC 9112 section 7.1](https://www.rfc-editor.org/rfc/rfc9112.html#section-7.1).
+
+## Layer responsibilities
+
+| Layer | Responsibility |
+| --- | --- |
+| Core | Coordinate configuration, startup, request dispatch and graceful shutdown. |
+| Transport | Own the listener and live sockets, handle errors, limit connections, respect backpressure and release resources. |
+| HTTP parser | Track framing per connection, validate headers and body lengths, enforce byte limits and reject ambiguous messages. |
+| HTTP serializer | Encode the status line, headers and body into bytes, accounting for the encoded body length and connection policy. |
+| Application | Match routes, run middleware and handlers, and serve files within a configured root. |
+
+Keep HTTP parsing independent of socket I/O so tests can feed the same bytes
+in different fragments. The transport handles writes and the HTTP layer decides
+when a message is complete. For TLS, use `node:tls` with the same HTTP layer.
+Orbyte must implement its own parser, serializer and request handling. Express,
+Fastify, other server frameworks, `node:http` and `node:https` cannot supply the engine.
+
+Use RFC 9110 for HTTP semantics and RFC 9112 for HTTP/1.1 message syntax and framing.
+Introduce limits and error handling alongside each feature.
+
+## Development conventions
+
+- Use ES modules, explicit relative import extensions, two-space indentation,
+  kebab-case filenames, camelCase functions and variables, and PascalCase classes.
+- Add directories as functionality lands. Document public APIs with working examples.
+- Use `node:test` and `node:assert/strict`. Run `npm test` before committing.
+  The foundation tests cover package configuration only.
+- Test both success and failure paths. For TCP tests, bind to loopback on an
+  OS-assigned port, use a separate client and close all sockets and listeners.
+  For HTTP tests, include fragmented input, consecutive requests and malformed framing.
+- Keep changes focused on one milestone. Use short imperative commit subjects,
+  such as `Add TCP echo tests`. Track the npm lockfile and keep secrets out of Git.
