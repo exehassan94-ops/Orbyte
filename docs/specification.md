@@ -1,0 +1,739 @@
+# Orbyte project specification
+
+This document preserves the original design requirements and phase numbering.
+Sections 2 and 11 are now in [the development instructions](../AGENTS.md).
+The original folder tree and example API are design targets. For current
+behavior, see the [API reference](api.md) and [roadmap](roadmap.md).
+
+# 1. PROJECT OVERVIEW
+
+Orbyte is an independent web server implementation built from scratch using JavaScript and Node.js.
+
+The primary objective is to understand and implement the underlying technologies that power modern web servers.
+
+Unlike projects that simply wrap Express.js, Fastify, or Node.js's built-in HTTP server, Orbyte will implement its own:
+
+- TCP connection management.
+- HTTP request parser.
+- HTTP response engine.
+- HTTP message handling.
+- Routing engine.
+- Middleware system.
+- Request and response abstractions.
+- Static file server.
+- Error handling.
+- Server lifecycle management.
+
+Eventually, Orbyte should offer a developer experience inspired by Express.js while maintaining its own networking and HTTP implementation.
+
+This is an educational systems-programming project that should evolve into a genuinely usable server framework.
+
+**Important:** Do not sacrifice correctness, security, maintainability, or HTTP standards compliance just to make the project appear feature-rich.
+
+# 3. PROJECT ARCHITECTURE
+
+Orbyte will consist of two main parts.
+
+### A. Orbyte Engine
+
+The actual web server implementation.
+
+### B. Orbyte Developer Experience
+
+A small, polished website introducing Orbyte, explaining its architecture, demonstrating examples and helping newcomers understand how to use it.
+
+The website must be served using Orbyte itself once static file serving is implemented.
+
+# 4. PROPOSED COMPLETE FOLDER STRUCTURE
+
+Build this structure progressively. Do not create dozens of empty files during initial setup.
+
+```text
+orbyte/
+│
+├── src/
+│   │
+│   ├── core/
+│   │   ├── server.js
+│   │   ├── connection.js
+│   │   ├── socket.js
+│   │   ├── lifecycle.js
+│   │   └── config.js
+│   │
+│   ├── transport/
+│   │   ├── tcp-server.js
+│   │   ├── connection-manager.js
+│   │   ├── socket-manager.js
+│   │   └── buffer-manager.js
+│   │
+│   ├── http/
+│   │   ├── parser/
+│   │   │   ├── request-parser.js
+│   │   │   ├── header-parser.js
+│   │   │   ├── body-parser.js
+│   │   │   └── parser-errors.js
+│   │   │
+│   │   ├── request.js
+│   │   ├── response.js
+│   │   ├── status-codes.js
+│   │   ├── methods.js
+│   │   ├── headers.js
+│   │   └── serializer.js
+│   │
+│   ├── router/
+│   │   ├── router.js
+│   │   ├── route.js
+│   │   ├── route-matcher.js
+│   │   └── params.js
+│   │
+│   ├── middleware/
+│   │   ├── middleware-engine.js
+│   │   ├── middleware-stack.js
+│   │   └── built-in/
+│   │       ├── logger.js
+│   │       ├── cors.js
+│   │       └── json.js
+│   │
+│   ├── static/
+│   │   ├── static-server.js
+│   │   ├── mime-types.js
+│   │   └── file-stream.js
+│   │
+│   ├── security/
+│   │   ├── path-validator.js
+│   │   ├── request-limits.js
+│   │   ├── header-security.js
+│   │   └── tls-server.js
+│   │
+│   ├── errors/
+│   │   ├── orbyte-error.js
+│   │   ├── http-error.js
+│   │   └── error-handler.js
+│   │
+│   ├── utils/
+│   │   ├── mime.js
+│   │   ├── logger.js
+│   │   └── validators.js
+│   │
+│   └── index.js
+│
+├── examples/
+│   ├── basic-server/
+│   ├── routing/
+│   ├── middleware/
+│   ├── json-api/
+│   └── static-files/
+│
+├── playground/
+│   ├── public/
+│   │   ├── index.html
+│   │   ├── styles.css
+│   │   ├── script.js
+│   │   └── assets/
+│   │
+│   └── README.md
+│
+├── docs/
+│   ├── introduction.md
+│   ├── architecture.md
+│   ├── installation.md
+│   ├── getting-started.md
+│   ├── configuration.md
+│   ├── routing.md
+│   ├── middleware.md
+│   ├── request-response.md
+│   ├── static-files.md
+│   ├── security.md
+│   ├── troubleshooting.md
+│   └── contributing.md
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── protocol/
+│   ├── security/
+│   └── performance/
+│
+├── scripts/
+│   ├── test.js
+│   └── benchmark.js
+│
+├── .github/
+│   └── workflows/
+│       └── tests.yml
+│
+├── .gitignore
+├── .env.example
+├── LICENSE
+├── package.json
+├── package-lock.json
+├── README.md
+└── CONTRIBUTING.md
+```
+
+Important: This is the target architecture, not the initial setup requirement.
+
+Create folders and files only when their corresponding functionality is being implemented.
+
+# 5. DEVELOPMENT ROADMAP
+
+Follow these phases in order.
+
+## PHASE 1 — Foundation and Project Setup
+
+Objectives:
+
+- Understand TCP, HTTP, sockets and networking fundamentals.
+- Initialize the Node.js project.
+- Configure ES Modules.
+- Establish naming conventions.
+- Create the initial folder structure.
+- Configure scripts.
+- Set up the testing strategy.
+- Establish Git conventions.
+
+Deliverables:
+
+- Working project initialization.
+- `package.json`.
+- `.gitignore`.
+- Initial README.
+- Basic architecture documentation.
+
+Do not implement the entire server yet.
+
+## PHASE 2 — TCP Networking Engine
+
+Build the actual TCP server using `node:net`.
+
+Implement:
+
+- TCP server creation.
+- Listening on a configurable host and port.
+- Client connection handling.
+- Incoming data events.
+- Socket writes.
+- Connection closing.
+- Error handling.
+- Connection logging.
+- Graceful shutdown.
+
+Create a simple echo server for initial testing.
+
+Test using a custom TCP client.
+
+Deliverable: A functioning TCP networking foundation.
+
+## PHASE 3 — HTTP/1.1 Request Parser
+
+This is one of the most important parts.
+
+Implement a custom HTTP parser.
+
+Understand and process:
+
+- Request line.
+- HTTP methods.
+- Request targets.
+- HTTP version.
+- Request headers.
+- Header validation.
+- Request body.
+- Content-Length.
+- Chunked transfer encoding.
+- Query parameters.
+- Malformed requests.
+
+Critical networking requirements:
+
+TCP is a byte stream, not a message protocol.
+
+The parser must handle:
+
+- Partial request arrival.
+- Multiple chunks.
+- Multiple requests on persistent connections.
+- Buffer boundaries.
+- Incomplete messages.
+- Invalid messages.
+- Request size limits.
+
+Do not assume one TCP `data` event represents one complete HTTP request.
+
+Implement safe message framing and strict validation.
+
+## PHASE 4 — HTTP Response Engine
+
+Build Orbyte's response serializer.
+
+Implement:
+
+- HTTP status line.
+- Status codes.
+- Response headers.
+- Content-Type.
+- Content-Length.
+- Response bodies.
+- JSON responses.
+- Plain text responses.
+- HTML responses.
+- Empty responses.
+- Correct connection handling.
+
+Verify that responses are accepted by real browsers and HTTP clients.
+
+## PHASE 5 — Static File Server
+
+Implement:
+
+- HTML delivery.
+- CSS delivery.
+- JavaScript delivery.
+- Image delivery.
+- MIME type detection.
+- File streaming.
+- 404 responses.
+- Directory handling.
+- File size limits where appropriate.
+
+Security is essential.
+
+Prevent:
+
+- Path traversal.
+- Unauthorized filesystem access.
+- Invalid file paths.
+- Unsafe directory exposure.
+
+## PHASE 6 — Custom Routing Engine
+
+Create a developer-friendly routing API.
+
+The intended experience should eventually resemble:
+
+```javascript
+import { createServer } from "orbyte-server";
+
+const app = createServer();
+
+app.get("/", (req, res) => {
+  res.send("Welcome to Orbyte!");
+});
+
+app.get("/users", (req, res) => {
+  res.json({
+    users: []
+  });
+});
+
+app.post("/users", (req, res) => {
+  res.status(201).json({
+    message: "User created"
+  });
+});
+
+app.listen(8080, () => {
+  console.log("Orbyte is running!");
+});
+```
+
+This is the desired API design, not permission to use Express internally.
+
+Implement:
+
+- GET
+- POST
+- PUT
+- PATCH
+- DELETE
+- HEAD
+- OPTIONS
+- Route parameters.
+- Query parameters.
+- 404 handling.
+- Route matching.
+- Route registration.
+
+The public API must be backed by Orbyte's own engine.
+
+## PHASE 7 — Middleware System
+
+Create a middleware execution engine.
+
+Support:
+
+- Global middleware.
+- Route-level middleware.
+- Middleware ordering.
+- Asynchronous middleware.
+- Error-handling middleware.
+- Request logging.
+- JSON body parsing.
+- CORS middleware.
+
+Aim for a familiar developer experience.
+
+Example:
+
+```javascript
+app.use(logger());
+
+app.get("/users", (req, res) => {
+  res.json({
+    users: []
+  });
+});
+```
+
+## PHASE 8 — Developer-Friendly Features
+
+Implement:
+
+- Request and response helpers.
+- Custom error handling.
+- Configuration management.
+- Environment variables.
+- Request logging.
+- Graceful shutdown.
+- Custom 404 pages.
+- Custom error pages.
+- Request timeouts.
+- Connection limits.
+- Configurable request size limits.
+
+Consider API ergonomics carefully.
+
+## PHASE 9 — Security and HTTPS
+
+Implement and test:
+
+- TLS using Node.js `tls`.
+- HTTPS configuration.
+- Certificate and private key loading.
+- Secure defaults.
+- Request validation.
+- Header validation.
+- Request size restrictions.
+- Timeouts.
+- Connection limits.
+- Path traversal prevention.
+- HTTP request-smuggling protections.
+- Safe handling of malformed requests.
+
+Never log private keys, passwords or secrets.
+
+Do not claim HTTPS is secure merely because a TLS socket can be opened.
+
+## PHASE 10 — Performance and Reliability
+
+Improve:
+
+- Concurrent connection handling.
+- Buffer management.
+- File streaming.
+- Memory consumption.
+- Backpressure.
+- Connection reuse.
+- Keep-alive.
+- Error recovery.
+- Resource cleanup.
+
+Add benchmarks comparing Orbyte with established servers.
+
+Do not optimize before measuring.
+
+## PHASE 11 — Documentation and Developer Experience
+
+Create complete documentation.
+
+Provide:
+
+- Installation guide.
+- Quick start.
+- API reference.
+- Configuration guide.
+- Routing examples.
+- Middleware examples.
+- Static file examples.
+- Error handling guide.
+- HTTPS guide.
+- Troubleshooting.
+- Contribution instructions.
+
+## PHASE 12 — Testing and Release Preparation
+
+Before considering a stable release:
+
+- Run unit tests.
+- Run integration tests.
+- Test with real browsers.
+- Test with curl.
+- Test malformed HTTP requests.
+- Test persistent connections.
+- Test simultaneous connections.
+- Test security boundaries.
+- Test large request bodies.
+- Test file streaming.
+- Verify resource cleanup.
+
+Only publish to npm after checking package name availability, licensing, security and release readiness.
+
+# 6. ORBYTE INTRODUCTORY WEBSITE
+
+Create a small but polished website for Orbyte newcomers.
+
+This is not supposed to become a huge marketing website.
+
+Its purpose is to introduce the project and make its architecture understandable.
+
+The website should eventually be served by Orbyte itself.
+
+## Design direction
+
+Visual identity:
+
+- `#101211` Terminal Black
+- `#DADDD5` Silver Ash
+- `#B6F500` Electric Lime
+
+STRICTLY PROHIBITED:
+
+- Purple.
+- Violet.
+- Blue.
+- Neon blue.
+- Radiant or glowing effects.
+- Excessive gradients.
+- Excessive glassmorphism.
+- Generic AI-generated dashboard aesthetics.
+- Overloaded animations.
+- Unnecessary decorative elements.
+
+The design must feel professionally crafted by a human designer.
+
+Use spacing, hierarchy, alignment, typography and restrained details to create visual quality.
+
+## Website sections
+
+### 1. Navigation
+
+- Orbyte logo.
+- Home.
+- Architecture.
+- Documentation.
+- Examples.
+- GitHub link.
+
+### 2. Hero section
+
+Headline:
+
+"The web server, built from the ground up."
+
+Description:
+
+"Orbyte is an independent HTTP server implementation engineered with JavaScript and Node.js. Explore networking, HTTP internals and a developer-friendly server framework."
+
+Buttons:
+
+- Explore Orbyte.
+- Read Documentation.
+
+### 3. What is Orbyte?
+
+Explain in simple language:
+
+- What a web server does.
+- How browsers communicate with servers.
+- Why TCP matters.
+- What HTTP does.
+- Why Orbyte is being built from scratch.
+
+Make this section understandable to someone who has never built a web server.
+
+### 4. Architecture visualization
+
+Create a clean technical diagram showing:
+
+Browser
+↓
+TCP Connection
+↓
+HTTP Parser
+↓
+Request Handler
+↓
+Routing Engine
+↓
+Middleware
+↓
+Response Engine
+↓
+Browser
+
+Explain each component in simple terms.
+
+### 5. Features
+
+Show implemented features separately from planned features.
+
+Never present roadmap items as completed functionality.
+
+### 6. Getting started
+
+Provide a clear installation and usage example.
+
+Only show commands and APIs that actually work in the current implementation.
+
+### 7. Code example
+
+Show a real Orbyte example once the routing API exists.
+
+### 8. Roadmap
+
+Display development progress and upcoming milestones.
+
+The website should reflect the actual project state.
+
+### 9. Footer
+
+Include:
+
+- Orbyte branding.
+- Short project description.
+- GitHub repository.
+- Documentation link.
+- Developer name.
+- Developer contact email.
+- Copyright notice.
+- MIT License link.
+
+IMPORTANT:
+
+Ask the user for the developer's preferred name, contact email and GitHub URL before publishing personal contact information.
+
+Until then, use clearly marked placeholders or omit the unavailable information.
+
+Never invent contact details.
+
+# 7. API DESIGN GOALS
+
+The eventual Orbyte API should be intuitive and familiar to developers.
+
+Target example:
+
+```javascript
+import { createServer } from "orbyte-server";
+
+const app = createServer({
+  port: 8080,
+  host: "127.0.0.1"
+});
+
+app.use(async (req, res, next) => {
+  console.log(req.method, req.path);
+  await next();
+});
+
+app.get("/", (req, res) => {
+  res.send("Hello from Orbyte!");
+});
+
+app.get("/api/info", (req, res) => {
+  res.json({
+    name: "Orbyte",
+    protocol: "HTTP/1.1"
+  });
+});
+
+await app.listen();
+```
+
+The final API may evolve during development.
+
+Do not force this API if a different design is technically better.
+
+Keep the public API stable, documented and easy to understand.
+
+# 8. TESTING REQUIREMENTS
+
+Testing is not optional.
+
+Use Node.js built-in testing facilities initially where practical.
+
+Every important feature should have automated tests.
+
+Testing should include:
+
+- TCP connection tests.
+- HTTP parser tests.
+- HTTP serialization tests.
+- Route matching tests.
+- Middleware execution tests.
+- Static file tests.
+- Invalid request tests.
+- Security tests.
+- Integration tests.
+
+Test both successful and unsuccessful cases.
+
+Do not mark a phase complete simply because the code runs without crashing.
+
+# 9. PACKAGE AND RELEASE REQUIREMENTS
+
+The package name is:
+
+`orbyte-server`
+
+Before publishing:
+
+- Check npm package availability.
+- Verify package naming.
+- Define supported Node.js versions.
+- Configure package exports.
+- Exclude tests and unnecessary development files from the published package.
+- Include README and LICENSE.
+- Add versioning conventions.
+- Test installation in a separate example project.
+
+Do not publish anything without the user's explicit approval.
+
+# 10. SECURITY AND QUALITY EXPECTATIONS
+
+Treat network requests as untrusted input.
+
+Implement reasonable limits for:
+
+- Request headers.
+- Request bodies.
+- Connection counts.
+- Header parsing.
+- Timeouts.
+- File access.
+
+Handle HTTP framing correctly.
+
+Reject ambiguous or malformed requests safely.
+
+Do not assume that HTTP/1.1 is trivial to implement.
+
+Use RFC 9110 and RFC 9112 as primary references for HTTP semantics and HTTP/1.1 message syntax and routing.
+
+Avoid claiming full HTTP compliance until it has been systematically tested.
+
+# 12. DEFINITION OF SUCCESS
+
+Orbyte should eventually become:
+
+1. A functioning independently implemented HTTP/1.1 server.
+2. A reusable JavaScript server framework.
+3. A developer-friendly alternative in the spirit of Express.js.
+4. A well-documented open-source project.
+5. A secure and thoroughly tested software project.
+6. An educational demonstration of how web servers actually work.
+
+The most important achievement is that Orbyte's core networking and HTTP implementation genuinely belongs to Orbyte.
+
+We are not simply creating another wrapper around an existing web server.
+
+---

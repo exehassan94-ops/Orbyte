@@ -1,5 +1,14 @@
 # Orbyte release notes
 
+## 0.1.1
+
+- Fixed `npm run dev` to start the React playground through Node.js.
+- Added TypeScript declarations for all four public exports and a strict
+  consumer check for the packaged API. Runtime JavaScript is unchanged.
+- Added npm search keywords and a [security reporting policy](SECURITY.md).
+- Separated the public quick start, [roadmap](docs/roadmap.md) and
+  [design specification](docs/specification.md).
+
 ## 0.1.0
 
 This is the first preview of `orbyte-server`. It requires Node.js 22 or newer

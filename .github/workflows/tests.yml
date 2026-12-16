@@ -31,4 +31,11 @@ jobs:
       - name: Run regression tests
         run: npm test
       - name: Verify offline package installation
+        if: matrix.node != 22
         run: npm run test:package
+      - name: Install isolated TypeScript test tools
+        if: matrix.node == 22
+        run: npm --prefix tests/types ci --ignore-scripts --no-audit --no-fund
+      - name: Verify offline installation and TypeScript declarations
+        if: matrix.node == 22
+        run: npm run test:types

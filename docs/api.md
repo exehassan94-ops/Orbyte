@@ -4,6 +4,30 @@ The ES module `orbyte-server` exports `createServer` and three [middleware
 factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 `src/` are internal. See the [quick start](getting-started.md) for a complete app.
 
+## TypeScript
+
+The v0.1.1 package includes declarations. In a TypeScript project, use
+`module: "NodeNext"` and a `.mts` file or a package with `"type": "module"`.
+For Node.js 22, install the compiler and Node types with
+`npm install --save-dev typescript @types/node@22`.
+
+```ts
+import { createServer, json, type Handler } from "orbyte-server";
+
+const echo: Handler = (req, res) => {
+  if (typeof req.body !== "string") return res.empty({ status: 422 });
+  res.json({ message: req.body });
+};
+
+const app = createServer();
+app.post("/echo", json(), echo);
+await app.listen(8080);
+```
+
+`req.body` has type `unknown` because middleware can replace it. Validate
+the value before using it. The types describe the API without adding
+runtime validation.
+
 ## Application
 
 `createServer(options = {})` creates an unbound app with its own router and
@@ -41,7 +65,7 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 | `headers`, `trailers` | Maps of lowercase names to arrays of strings. |
 | `get(name)`, `getAll(name)` | First value or undefined, and a copy of all values or an empty array. Names are case insensitive. |
 | `is(type)` | Compares Content-Type ignoring case and parameters. |
-| `body`, `rawBody` | A Buffer initially. JSON middleware preserves the original as `rawBody` and replaces `body` with parsed data. |
+| `body`, `rawBody` | `body` starts as a Buffer. JSON middleware saves it as `rawBody` when parsing JSON. Otherwise `rawBody` is absent. |
 | `close` | True when the client requested closure or the request cap was reached. |
 | `signal` | An AbortSignal triggered by handler timeout or socket closure during dispatch. Pass it to cancellable work. |
 

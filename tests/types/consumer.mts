@@ -1,0 +1,33 @@
+import { createServer, cors, json, logger, type Handler } from "orbyte-server";
+
+const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
+const trace: Handler = async (req, res, next) => {
+  res.setHeader("X-Method", req.method);
+  await next();
+};
+app.use(trace, cors({ origins: ["https://example.com"] }), logger({
+  write({ route }) { route?.toUpperCase(); },
+}));
+app.post("/items/:id", json({ limit: 512 }), (req, res) => {
+  const id: string | undefined = req.params.id;
+  req.signal.throwIfAborted();
+  res.status(201).json({ id, data: req.body, page: req.query.get("page") });
+});
+app.notFound((_, res) => res.empty());
+app.onError((error, req, res, next) => {
+  if (error instanceof Error) return res.text(error.message);
+  return next(error);
+});
+const server = await app.listen(({ port }) => { port.toFixed(); });
+await server.close();
+
+// @ts-expect-error Ports are numbers.
+createServer({ port: "8080" });
+// @ts-expect-error A route requires a handler.
+app.get("/missing");
+app.get("/", (req, res) => {
+  // @ts-expect-error The middleware must validate untrusted input first.
+  req.body.name;
+  // @ts-expect-error 200 is not a redirect status.
+  res.redirect("/", 200);
+});

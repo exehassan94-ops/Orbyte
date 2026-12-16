@@ -3,7 +3,7 @@
 Use Node.js 22 or newer with npm. In your project directory, run
 
 ```sh
-npm install orbyte-server@0.1.0
+npm install orbyte-server
 ```
 
 Then [create a JSON endpoint](getting-started.md) in an ES module.

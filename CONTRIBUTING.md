@@ -1,8 +1,10 @@
 # Contributing to Orbyte
 
-Read the [project specification](README.md) and [architecture](docs/architecture.md)
+Read the [project specification](docs/specification.md) and [architecture](docs/architecture.md)
 first. Keep a change focused on one approved roadmap milestone. Discuss
 architectural changes and new dependencies before introducing them.
+
+Report vulnerabilities privately using the [security policy](SECURITY.md).
 
 ## Local workflow
 
@@ -32,6 +34,16 @@ the npm archive and website where applicable. Verify their contents in the
 installed package and public files. Record the version, license, review
 outcome and notice locations in the change. Only then add the reviewed
 lockfile entries to the license check in `tests/foundation.test.js`.
+
+## TypeScript test tools
+
+Run `npm --prefix tests/types ci --ignore-scripts` and `npm run test:types`
+after changing public exports or declarations. The isolated test project
+uses TypeScript 5.9.3 (Apache-2.0), @types/node 22.18.12 (MIT) and
+undici-types 6.21.0 (MIT). These licenses permit local and CI testing.
+The tools are excluded from the Orbyte distribution. Preserve
+`typescript/LICENSE.txt`, `typescript/ThirdPartyNoticeText.txt` and both
+type packages' `LICENSE` files under `tests/types/node_modules`.
 
 ## Engineering conventions
 

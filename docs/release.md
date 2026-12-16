@@ -6,7 +6,7 @@ Free plan. Deployments are manual. The first npm preview is
 `orbyte-server@0.1.0`. Only the root package is intended for npm.
 Keep the React playground private.
 
-## Phase 12 results
+## Phase 12 results for v0.1.0
 
 On 2026-12-16, all 157 tests passed with zero skips on Windows x64 using
 Node 22.24.0, 24.24.0 and 26.15.0. The suite included curl and the three
@@ -33,12 +33,15 @@ These checks cover the listed versions and environment only.
    lifecycle scripts disabled and exercises the public exports over loopback.
    It checks that deep imports fail and that shutdown leaves zero active
    connections. The temporary project and archive are removed afterward.
-5. Inspect `npm pack --dry-run --ignore-scripts`. Expect runtime JavaScript,
+5. Run `npm --prefix tests/types ci --ignore-scripts` and `npm run test:types`.
+   This repeats the package check and compiles a strict TypeScript consumer
+   against the installed archive. The build tools stay in the test project.
+6. Inspect `npm pack --dry-run --ignore-scripts`. Expect runtime JavaScript,
+   the public declaration file `src/index.d.ts`,
    package metadata, README and the [MIT license](../LICENSE). The package
    check verifies the installed license text and MIT identifier. Keep tests,
    examples, benchmark code, keys, environment files and website assets out.
-   The README links to online guides for archive users. Its relative guide
-   links refer to the repository checkout.
+   Verify that the README links to the online guides for archive users.
 
 ## Test coverage
 

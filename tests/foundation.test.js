@@ -33,6 +33,23 @@ test("the separate React website uses reviewed MIT packages", async () => {
   assert.deepEqual(dependencies, reviewed, "Review website licenses and update notices");
 });
 
+test("the isolated TypeScript test tools retain reviewed licenses", async () => {
+  const site = new URL("./types/package-lock.json", import.meta.url);
+  const { packages } = JSON.parse(await readFile(site, "utf8"));
+  const reviewed = [
+    ["node_modules/@types/node", "22.18.12", "MIT",
+      "sha512-BICHQ67iqxQGFSzfCFTT7MRQ5XcBjG5aeKh5Ok38UBbPe5fxTyE+aHFxwVrGyr8GNlqFMLKD1D3P2K/1ks8tog=="],
+    ["node_modules/typescript", "5.9.3", "Apache-2.0",
+      "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+    ["node_modules/undici-types", "6.21.0", "MIT",
+      "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
+  ];
+  const dependencies = Object.entries(packages)
+    .filter(([path]) => path !== "")
+    .map(([path, entry]) => [path, entry.version, entry.license, entry.integrity]);
+  assert.deepEqual(dependencies, reviewed, "Review TypeScript tool licenses and notices");
+});
+
 test("new and updated dependencies require a license and notice review", () => {
   // Record [lockfile path, version, license, integrity] after review in CONTRIBUTING.md.
   const reviewed = [];
@@ -53,7 +70,10 @@ test("only the versioned Orbyte engine is publishable", async () => {
   assert.equal(manifest.private ?? false, false);
   assert.notEqual(manifest.version, "0.0.0");
   assert.equal(manifest.version, lock.packages[""].version);
-  assert.deepEqual(manifest.files, ["src/**/*.js"]);
+  assert.equal(manifest.types, "./src/index.d.ts");
+  assert.deepEqual(manifest.files, ["src/**/*.js", "src/index.d.ts"]);
+  assert.equal(manifest.scripts.dev, "node playground/server.js");
+  assert.ok(manifest.keywords.includes("http-server"));
   const site = new URL("../playground/package.json", import.meta.url);
   assert.equal(JSON.parse(await readFile(site, "utf8")).private, true);
 });

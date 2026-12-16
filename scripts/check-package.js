@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -20,9 +20,9 @@ try {
   assert.equal(archive.version, lock.version);
   assert.equal(archive.version, lock.packages[""].version);
   for (const { path } of archive.files) {
-    assert.match(path, /^(?:src\/[a-z0-9/-]+\.js|package\.json|README\.md|LICENSE(?:\.md)?)$/);
+    assert.match(path, /^(?:src\/[a-z0-9/-]+\.js|src\/index\.d\.ts|package\.json|README\.md|LICENSE(?:\.md)?)$/);
   }
-  for (const path of ["package.json", "README.md", "LICENSE", "src/index.js"]) {
+  for (const path of ["package.json", "README.md", "LICENSE", "src/index.js", "src/index.d.ts"]) {
     assert.ok(archive.files.some((file) => file.path === path), "Missing " + path);
   }
   await writeFile(join(cwd, "package.json"), JSON.stringify({ private: true }));
@@ -64,6 +64,21 @@ try {
   `);
   await run(process.execPath, ["consumer.mjs"], { cwd, timeout: 15000 });
   console.log(archive.filename, archive.files.length, "files. Offline install and consumer checks passed.");
+  if (process.argv.includes("--types")) {
+    const tools = resolve("tests/types/node_modules");
+    await copyFile("tests/types/consumer.mts", join(cwd, "consumer.mts"));
+    try {
+      await run(process.execPath, [
+        join(tools, "typescript/bin/tsc"), "--strict", "--noEmit", "--module", "NodeNext",
+        "--target", "ES2022", "--lib", "ES2022", "--types", "node",
+        "--typeRoots", join(tools, "@types"), "consumer.mts",
+      ], { cwd });
+    } catch (error) {
+      console.error(error.stdout);
+      throw error;
+    }
+    console.log("Strict TypeScript consumer checks passed.");
+  }
 } finally {
   await rm(cwd, { recursive: true, force: true, maxRetries: 3 });
 }

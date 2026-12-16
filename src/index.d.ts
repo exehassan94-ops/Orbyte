@@ -1,0 +1,110 @@
+import type { Buffer } from "node:buffer";
+import type { FileHandle } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import type { URLSearchParams } from "node:url";
+
+export interface ServerOptions {
+  host?: string;
+  port?: number;
+  env?: boolean | Record<string, string | undefined>;
+  maxConnections?: number;
+  maxRequestsPerConnection?: number;
+  idleTimeoutMs?: number;
+  requestTimeoutMs?: number;
+  handlerTimeoutMs?: number;
+  writeTimeoutMs?: number;
+  shutdownTimeoutMs?: number;
+  limits?: {
+    maxLineBytes?: number;
+    maxHeaderBytes?: number;
+    maxFields?: number;
+    maxBodyBytes?: number;
+  };
+  tls?: { certFile: string; keyFile: string; handshakeTimeoutMs?: number };
+  logger?: {
+    info(message: string, ...details: unknown[]): void;
+    error(message: string, ...details: unknown[]): void;
+  };
+}
+
+export interface Request {
+  method: string;
+  version: "1.1";
+  target: string;
+  path: string | null;
+  rawQuery: string | null;
+  query: URLSearchParams;
+  params: Record<string, string | undefined>;
+  route: string | undefined;
+  headers: Map<string, string[]>;
+  trailers: Map<string, string[]>;
+  /** Starts as a Buffer. Validate parsed input before accessing fields. */
+  body: unknown;
+  rawBody?: Buffer;
+  close: boolean;
+  signal: AbortSignal;
+  allowedMethods(): string[];
+  get(name: string): string | undefined;
+  getAll(name: string): string[];
+  is(type: string): boolean;
+}
+
+export type ResponseHeaders = Record<string, string | string[]>;
+export interface ResponseOptions {
+  status?: number;
+  headers?: ResponseHeaders;
+  close?: boolean;
+}
+
+export interface Response {
+  readonly prepared: boolean;
+  readonly statusCode: number;
+  status(code: number): this;
+  setHeader(name: string, value: string): this;
+  send(value?: unknown, options?: ResponseOptions): void;
+  text(value: string, options?: ResponseOptions): void;
+  html(markup: string, options?: ResponseOptions): void;
+  json(value: unknown, options?: ResponseOptions): void;
+  binary(bytes: Buffer, type?: string, options?: ResponseOptions): void;
+  empty(options?: ResponseOptions): void;
+  redirect(path: string, status?: 301 | 302 | 303 | 307 | 308): void;
+  file(handle: FileHandle, length: number, headers?: ResponseHeaders): void;
+}
+
+export type Next = (error?: unknown) => Promise<void>;
+export type Handler = (req: Request, res: Response, next: Next) => void | Promise<void>;
+export type ErrorHandler = (error: unknown, req: Request, res: Response, next: Next) => void | Promise<void>;
+export type ErrorPage = (req: Request, res: Response) => void | Promise<void>;
+
+export interface RunningServer {
+  readonly address: AddressInfo;
+  readonly activeConnections: number;
+  close(): Promise<void>;
+}
+
+type Route = (path: string, handler: Handler, ...rest: Handler[]) => Application;
+type ListeningCallback = (address: AddressInfo) => void | Promise<void>;
+
+export interface Application {
+  get: Route;
+  post: Route;
+  put: Route;
+  patch: Route;
+  delete: Route;
+  head: Route;
+  options: Route;
+  use(handler: Handler, ...rest: Handler[]): this;
+  onError(handler: ErrorHandler, ...rest: ErrorHandler[]): this;
+  notFound(render: ErrorPage): this;
+  errorPage(status: number, render: ErrorPage): this;
+  listen(callback?: ListeningCallback): Promise<RunningServer>;
+  listen(port: number | undefined, callback?: ListeningCallback): Promise<RunningServer>;
+  close(): Promise<void>;
+}
+
+export function createServer(options?: ServerOptions): Application;
+export function json(options?: { limit?: number }): Handler;
+export function logger(options?: {
+  write?: (entry: { method: string; route: string | null }) => void | Promise<void>;
+}): Handler;
+export function cors(options?: { origins?: "*" | string[]; allowedHeaders?: string[] }): Handler;
