@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons.jsx";
 
-const commands = `git clone https://github.com/exehassan94-ops/Orbyte.git
-cd Orbyte
-node examples/basic-server/server.js`;
+const commands = "npm install orbyte-server";
 
 const examples = [
   ["Hello", "/", "/", 'res.text("Hello from Orbyte!");'],
@@ -62,15 +60,15 @@ export function Documentation() {
         <span className="label">03 / Documentation</span><h2>Start a server.</h2>
         <div className="two guide">
           <div>
-            <h3>01 &nbsp; Get the source</h3>
-            <p>Use Node.js 22 or later. Clone Orbyte and run the example from the checkout. No dependency installation is required.</p>
+            <h3>01 &nbsp; Install Orbyte</h3>
+            <p>Use Node.js 22 or later. Run this command in your project directory. Using TypeScript? See the <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#typescript">typed handler example</a>.</p>
           </div>
           <Editor code={commands}>Terminal</Editor>
         </div>
         <div className="two guide">
           <div>
-            <h3>02 &nbsp; Open the page</h3>
-            <p>Visit <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a> to see “Welcome to Orbyte!”. Press Ctrl+C to stop the example before running another server.</p>
+            <h3>02 &nbsp; Run the Hello example</h3>
+            <p>Save the <a href="#examples">Hello example</a> as <code>app.mjs</code> and run <code>node app.mjs</code>. Open <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a> to see “Hello from Orbyte!”. Press Ctrl+C to stop the server.</p>
           </div>
           <div className="references">
             <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/installation.md">Installation <Icon name="out" /></a>
@@ -105,7 +103,7 @@ await app.listen(8080);`;
         <div>
           <span className="label">04 / Examples</span>
           <h2>Write a route.</h2>
-          <p>Save an example as <code>app.mjs</code> at the root of the checkout. Run <code>node app.mjs</code> and open the path below.</p>
+          <p>Save an example as <code>app.mjs</code> in your project directory. Run <code>node app.mjs</code> and open the path below.</p>
           <code id="endpoint" aria-live="polite">GET {endpoint}</code>
         </div>
         <Editor code={code}>

@@ -22,6 +22,10 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const html = await page.text();
   const roadmap = html.match(/<section[^>]*id="roadmap"[^>]*>([\s\S]*?)<\/section>/)?.[1];
   assert.ok(roadmap);
+  assert.match(html, /npm install orbyte-server/);
+  assert.match(roadmap, /v0\.1\.1<\/span>TypeScript and developer tooling<small>Latest/);
+  assert.ok(roadmap.includes("https://www.npmjs.com/package/orbyte-server/v/0.1.1"));
+  assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.1.1"));
   assert.match(roadmap, /v0\.1\.0<\/span>First public npm release<small>Published<\/small>/);
   assert.ok(roadmap.includes('href="https://www.npmjs.com/package/orbyte-server/v/0.1.0"'));
   assert.doesNotMatch(roadmap, /prepare the first npm release|First public npm release<small>Planned/i);
