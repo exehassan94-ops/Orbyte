@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { resolveConfig } from "../../src/core/config.js";
+
+test("defaults, explicit options and environment values have predictable precedence", () => {
+  const env = { ORBYTE_PORT: "9000", ORBYTE_MAX_FIELDS: "12", ORBYTE_MAX_BODY_BYTES: "10" };
+  const config = resolveConfig({ env, port: 0, limits: { maxBodyBytes: 0 } });
+  assert.equal(config.port, 0);
+  assert.equal(config.limits.maxFields, 12);
+  assert.equal(config.limits.maxBodyBytes, 0);
+  assert.equal(config.host, "127.0.0.1");
+  assert.equal(resolveConfig({ env }).port, 9000);
+  assert.equal(resolveConfig().port, 8080);
+  assert.equal(config.writeTimeoutMs, 30000);
+  assert.equal(config.maxRequestsPerConnection, 0);
+  const tuned = resolveConfig({ env: {
+    ORBYTE_MAX_REQUESTS_PER_CONNECTION: "12", ORBYTE_WRITE_TIMEOUT_MS: "0",
+  } });
+  assert.equal(tuned.maxRequestsPerConnection, 12);
+  assert.equal(tuned.writeTimeoutMs, 0);
+  assert.equal("env" in config, false);
+});
+
+test("invalid limits fail before opening a socket", () => {
+  for (const options of [
+    { env: { ORBYTE_PORT: "80abc" } }, { port: 65536 }, { maxConnections: 0 },
+    { limits: { maxBodyBytes: -1 } }, { idleTimeoutMs: -1 }, { requestTimeoutMs: 2 ** 31 },
+    { maxRequestsPerConnection: -1 }, { writeTimeoutMs: 2 ** 31 },
+  ]) assert.throws(() => resolveConfig(options), RangeError);
+});
+
+test("process environment is opt-in and copied at configuration time", () => {
+  const previous = process.env.ORBYTE_PORT;
+  try {
+    process.env.ORBYTE_PORT = "9123";
+    const config = resolveConfig({ env: true });
+    process.env.ORBYTE_PORT = "9124";
+    assert.equal(config.port, 9123);
+    assert.equal(resolveConfig().port, 8080);
+  } finally {
+    if (previous === undefined) delete process.env.ORBYTE_PORT;
+    else process.env.ORBYTE_PORT = previous;
+  }
+});

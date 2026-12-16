@@ -1,4 +1,5 @@
 import { listenHttp } from "../http/http-server.js";
+import { resolveConfig } from "./config.js";
 import { METHODS, Router } from "../router/router.js";
 import { runMiddleware, validateMiddleware } from "../middleware/middleware-engine.js";
 
@@ -6,7 +7,8 @@ export function createServer(options = {}) {
   const router = new Router();
   const globalStack = [];
   const errorStack = [];
-  const config = { ...options };
+  const pages = new Map();
+  const config = resolveConfig(options);
   let listener;
 
   async function dispatch(request, reply) {
@@ -14,18 +16,42 @@ export function createServer(options = {}) {
     request.params = route.params ?? Object.create(null);
     request.route = route.path;
     request.allowedMethods = () => router.allowedMethods(request.path);
-    const endpoint = route.handler ?? (() => reply.empty(route));
+    function page(status, headers) {
+      const render = pages.get(status);
+      if (!render) return reply.empty({ status, headers });
+      reply.status(status);
+      for (const [name, value] of Object.entries(headers ?? {})) reply.setHeader(name, value);
+      return render(request, reply);
+    }
+    const endpoint = route.handler ?? (() => page(route.status, route.headers));
     try {
       await runMiddleware([...globalStack, endpoint], request, reply);
       if (!reply.prepared) throw new Error("Missing response");
     } catch (error) {
-      if (reply.prepared || !errorStack.length) throw error;
+      if (reply.prepared) throw error;
+      const handlers = [...errorStack];
+      if (pages.has(500)) handlers.push(() => page(500));
+      if (!handlers.length) throw error;
       reply.status(500);
-      await runMiddleware([...errorStack], request, reply, error);
+      await runMiddleware(handlers, request, reply, error);
     }
   }
 
   const app = {
+    errorPage(status, render) {
+      if (!Number.isInteger(status) || status < 400 || status > 599) {
+        throw new RangeError("Expected a 4xx or 5xx status");
+      }
+      validateMiddleware([render]);
+      if (pages.has(status)) throw new Error("Duplicate error page");
+      pages.set(status, render);
+      return app;
+    },
+
+    notFound(render) {
+      return app.errorPage(404, render);
+    },
+
     onError(...handlers) {
       validateMiddleware(handlers);
       errorStack.push(...handlers);

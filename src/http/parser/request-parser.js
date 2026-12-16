@@ -17,7 +17,12 @@ function shouldClose(headers) {
       if (/^[ \t]*$/.test(item)) continue;
       const match = /^[ \t]*([!#$%&'*+.^_|\x60~0-9A-Za-z-]+)[ \t]*$/.exec(item);
       if (!match) throw new HeaderError("INVALID_CONNECTION");
-      if (match[1].toLowerCase() === "close") close = true;
+      const token = match[1].toLowerCase();
+      // Intermediaries may strip fields named by Connection.
+      if (token === "host" || token === "content-length" || token === "transfer-encoding") {
+        throw new HeaderError("INVALID_CONNECTION");
+      }
+      if (token === "close") close = true;
     }
   }
   return close;
@@ -65,6 +70,9 @@ export class RequestParser {
         if (!section) return null;
         this.#request.headers = section.headers;
         this.#request.close = shouldClose(section.headers);
+        // This engine does not send interim responses. Never wait for a
+        // body while the sender may be waiting for 100 Continue.
+        if (section.headers.has("expect")) throw new HeaderError("UNSUPPORTED_EXPECTATION");
         this.#stage = new BodyParser(section.headers, this.#options);
         chunk = section.remainder;
       }

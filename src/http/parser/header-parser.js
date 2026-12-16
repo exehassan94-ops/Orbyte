@@ -74,7 +74,7 @@ export class HeaderParser {
     if (!Number.isSafeInteger(maxFields) || maxFields < 1) {
       throw new RangeError("maxFields must be a positive integer");
     }
-    this.#line = Buffer.alloc(maxHeaderBytes);
+    this.#line = Buffer.alloc(Math.min(256, maxHeaderBytes));
     this.#remaining = maxHeaderBytes;
     this.#maxFields = maxFields;
   }
@@ -104,6 +104,12 @@ export class HeaderParser {
         if ((byte < 32 && byte !== 9) || byte === 127) throw new HeaderError("INVALID_BYTE");
         if (this.#length === 0 && ++this.#count > this.#maxFields) {
           throw new HeaderError("TOO_MANY_FIELDS");
+        }
+        if (this.#length === this.#line.length) {
+          // Reuse this capacity for subsequent fields in the same section.
+          const next = Buffer.alloc(this.#length + Math.min(this.#length, this.#remaining + 1));
+          this.#line.copy(next);
+          this.#line = next;
         }
         this.#line[this.#length++] = byte;
       }

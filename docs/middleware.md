@@ -1,0 +1,47 @@
+# Middleware
+
+Run `node examples/middleware/server.js` for a [working JSON endpoint](../examples/middleware/server.js).
+For a custom stack, place this code before `app.listen` in the quick start,
+extending its import to include `cors` and `logger`.
+
+```js
+app.use(logger(), cors({ origins: ["https://app.example"] }));
+
+async function label(req, res, next) {
+  res.setHeader("X-Service", "catalog");
+  await next();
+}
+
+app.post("/items", label, json({ limit: 2048 }), (req, res) => {
+  if (!req.is("application/json")) return res.empty({ status: 415 });
+  if (typeof req.body?.name !== "string") return res.empty({ status: 422 });
+  res.status(201).json({ name: req.body.name });
+});
+```
+
+## Flow
+
+Routing identifies the pattern first. Global functions run in registration
+order, even for automatic responses. Route functions follow. A function can
+prepare a response and return, or call `next()` once. Use `await next()` to
+observe downstream completion or catch errors. Work after the await runs in
+reverse order. Set headers before the reply is prepared. Downstream completion
+does not guarantee the client has received bytes.
+
+## Built-ins
+
+- `logger({ write })` calls a sync or async writer with `{ method, route }`.
+  The default is `console.info`. The route is a pattern or null. Raw paths,
+  query strings, headers and bodies stay out of this log.
+- `json({ limit })` parses UTF-8 `application/json` and `application/*+json`.
+  It preserves `req.rawBody`. Other media types pass through unchanged.
+  The default is 1 MiB. Set [maxBodyBytes](configuration.md) separately
+  because the parser buffers the request before middleware runs.
+- `cors({ origins, allowedHeaders })` enables cross-origin sharing without
+  credentials. Defaults are `"*"` and `["Content-Type"]`. Supply an array
+  of exact HTTP or HTTPS origins without trailing slashes to restrict it.
+  Preflight checks the route methods and allowed headers, returning 204 or
+  403. Other disallowed origins get no allow-origin header. Enforce access
+  permissions in application code.
+
+Throw or use `next(error)` to enter [error handling](error-handling.md).

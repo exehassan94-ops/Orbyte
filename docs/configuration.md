@@ -1,0 +1,60 @@
+# Server configuration
+
+Pass options to `createServer`. Environment access is opt-in. Precedence
+from highest to lowest is the port passed to `listen`, explicit options,
+environment values, then defaults. Settings are read when the app is created.
+
+```js
+import { createServer } from "orbyte-server";
+
+const app = createServer({
+  env: true,
+  limits: { maxBodyBytes: 65536 },
+  maxRequestsPerConnection: 100,
+});
+app.get("/", (_, res) => res.text("Ready"));
+await app.listen();
+process.once("SIGINT", () => app.close());
+```
+
+Save as `configured.mjs` in the repository root. Create a local `.env` with
+`ORBYTE_PORT=8081` and run `node --env-file=.env configured.mjs`. Open
+[port 8081](http://127.0.0.1:8081/). See the [environment template](../.env.example).
+Use `env: false` (default) to ignore environment settings or supply an object
+such as `env: { ORBYTE_PORT: "8081" }` for isolated tests.
+
+## Listener and limits
+
+| Option | Environment variable | Default |
+| --- | --- | ---: |
+| `host` | `ORBYTE_HOST` | `127.0.0.1` |
+| `port` | `ORBYTE_PORT` | 8080 |
+| `maxConnections` | `ORBYTE_MAX_CONNECTIONS` | 100 |
+| `maxRequestsPerConnection` | `ORBYTE_MAX_REQUESTS_PER_CONNECTION` | 0 |
+| `idleTimeoutMs` | `ORBYTE_IDLE_TIMEOUT_MS` | 15000 |
+| `requestTimeoutMs` | `ORBYTE_REQUEST_TIMEOUT_MS` | 30000 |
+| `writeTimeoutMs` | `ORBYTE_WRITE_TIMEOUT_MS` | 30000 |
+| `shutdownTimeoutMs` | `ORBYTE_SHUTDOWN_TIMEOUT_MS` | 5000 |
+| `limits.maxLineBytes` | `ORBYTE_MAX_LINE_BYTES` | 8192 |
+| `limits.maxHeaderBytes` | `ORBYTE_MAX_HEADER_BYTES` | 16384 |
+| `limits.maxFields` | `ORBYTE_MAX_FIELDS` | 100 |
+| `limits.maxBodyBytes` | `ORBYTE_MAX_BODY_BYTES` | 1048576 |
+
+Use integer options and unsigned decimal environment strings. Ports span
+0–65535. Connection and field limits start at one. Line and header limits
+include CRLF and start at two bytes. A zero body limit allows only empty
+bodies. Size limits apply before application middleware.
+
+The idle timer covers waiting for a new request. The request timer covers
+the entire incoming message from its first byte. Each response write gets
+a separate deadline. Zero disables each of these timers or the per-connection
+request cap. Shutdown closes idle clients immediately and allows active
+clients up to the shutdown timeout. Zero gives them no grace period.
+Timers accept up to 2147483647 milliseconds. Handler execution has no automatic deadline.
+
+## Other options
+
+- `logger` defaults to `console`. Supply an object with `info` and `error`
+  functions for transport events. [Request logging](middleware.md) is separate.
+- `tls` enables [HTTPS](https.md). Omit the option for plain HTTP.
+  Certificate paths and handshake settings are supplied explicitly.

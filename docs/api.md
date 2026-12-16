@@ -1,0 +1,72 @@
+# API reference
+
+The ES module `orbyte-server` exports `createServer` and three [middleware
+factories](middleware.md) named `json`, `logger` and `cors`. Other files in
+`src/` are internal. See the [quick start](getting-started.md) for a complete app.
+
+## Application
+
+`createServer(options = {})` creates an unbound app with its own router and
+middleware. See [configuration](configuration.md) for every option.
+
+| Call | Result |
+| --- | --- |
+| `app.get(path, ...handlers)` | Registers GET. The same signature applies to `post`, `put`, `patch`, `delete`, `head` and `options`. |
+| `app.use(...handlers)` | Registers global middleware, including for unmatched requests. |
+| `app.onError(...handlers)` | Registers error middleware with `(error, req, res, next)`. |
+| `app.notFound(render)` | Registers the automatic 404 renderer. |
+| `app.errorPage(status, render)` | Registers one renderer for a 400–599 status. See [error handling](error-handling.md). |
+| `await app.listen([port], [callback])` | Binds the listener and awaits an optional `callback(address)`. Returns the running server. |
+| `await app.close()` | Stops accepting clients and drains the current listener. Safe before startup and after shutdown. |
+
+Registration calls return the app. Supply at least one function per route or
+middleware registration. Normal handlers receive `(req, res, next)`. Return
+or await asynchronous work. Preparing a reply completes a request. Returning
+a value alone leaves the reply missing.
+
+The running server exposes `address` (including `address.address`, `family`
+and `port`), a live `activeConnections` count and asynchronous `close()`.
+Port 0 requests an OS-assigned port. A second listen while active rejects.
+If the startup callback fails, Orbyte closes that listener before rejecting.
+
+## Request
+
+| Field or call | Meaning |
+| --- | --- |
+| `method`, `version` | HTTP method and version string `"1.1"`. |
+| `target`, `path` | Original target and encoded path without query. `OPTIONS *` uses a null path. |
+| `rawQuery`, `query` | Raw query without the first question mark, or null if absent, and a `URLSearchParams` instance. |
+| `params`, `route` | Decoded path parameters and matched pattern. Automatic responses have no matched pattern. |
+| `allowedMethods()` | Array of methods for this path, including automatic methods. |
+| `headers`, `trailers` | Maps of lowercase names to arrays of strings. |
+| `get(name)`, `getAll(name)` | First value or undefined, and a copy of all values or an empty array. Names are case insensitive. |
+| `is(type)` | Compares Content-Type ignoring case and parameters. |
+| `body`, `rawBody` | A Buffer initially. JSON middleware preserves the original as `rawBody` and replaces `body` with parsed data. |
+| `close` | True when the client requested closure or the request cap was reached. |
+
+## Response
+
+Prepare one response. `res.status(code)` selects a final status from 200 to
+599. `res.setHeader(name, value)` sets a string header before preparation.
+Both return `res`. Inspect `res.statusCode` and `res.prepared` for state.
+
+| Call | Output |
+| --- | --- |
+| `res.send(value, options)` | String as text, Buffer as binary, undefined as empty, otherwise JSON. |
+| `res.text(string, options)`, `res.html(string, options)` | UTF-8 plain text or HTML. Escape untrusted HTML yourself. |
+| `res.json(value, options)` | JSON-serializable data encoded as UTF-8. |
+| `res.binary(buffer, type, options)` | Buffer with a bare media type, default `application/octet-stream`. |
+| `res.empty(options)` | Zero bytes, default status 204. |
+| `res.redirect(path, status)` | Local absolute path starting with a single slash. Supports 301, 302 (default), 303, 307 and 308. |
+| `res.file(handle, length, headers)` | Advanced fixed-length 200 reply. Transfers ownership of an open file handle after successful preparation. See [static files](static-files.md). |
+
+Optional `options` accepts `status`, `headers` and `close`. An explicit status
+overrides the selected status. Buffered bodies default to 200. HEAD suppresses
+body bytes. Use an empty reply for 204, 205 and 304. Set `close: true` to end
+the connection after the response.
+
+Use a plain object for headers. Values are strings, with arrays allowed for
+`Set-Cookie` in the options object. Use the response helper's media type.
+Orbyte manages Date, Content-Length, Transfer-Encoding, Trailer, Connection,
+Keep-Alive and Upgrade. Duplicate fields across middleware and options fail
+except for Vary, which is combined.

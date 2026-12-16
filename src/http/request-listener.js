@@ -1,33 +1,45 @@
 import { listenTcp } from "../transport/tcp-server.js";
-import { RequestParser } from "./parser/request-parser.js";
+import { RequestParser, RequestParseError } from "./parser/request-parser.js";
 
 // Yield only one message at a time so the consumer controls pipelining.
-export async function* readRequests(socket, limits) {
+export async function* readRequests(socket, limits, lifecycle) {
   const parser = new RequestParser(limits);
+  lifecycle?.idle();
   for await (const input of socket.iterator({ destroyOnReturn: false })) {
     let bytes = input;
     while (bytes.length) {
+      if (lifecycle?.expired) return;
+      lifecycle?.receiving();
       const result = parser.push(bytes);
       if (!result) break;
+      lifecycle?.processing();
       const close = result.request.close;
       yield result.request;
-      if (socket.destroyed || close) return;
+      if (socket.destroyed || close || lifecycle?.draining) return;
       bytes = result.remainder;
+      if (!bytes.length) lifecycle?.idle();
     }
   }
-  parser.end();
+  if (!lifecycle?.expired) parser.end();
 }
 
-export async function listenRequests({ onRequest, limits, ...transport } = {}) {
+export async function listenRequests({ onRequest, limits, logger = console, ...transport } = {}) {
   if (typeof onRequest !== "function") throw new TypeError("A request handler is required");
 
   return listenTcp({
     ...transport,
+    logger,
     async onConnection(socket) {
-      for await (const request of readRequests(socket, limits)) {
-        const close = request.close;
-        await onRequest(request);
-        if (close) socket.destroy();
+      try {
+        for await (const request of readRequests(socket, limits)) {
+          const close = request.close;
+          await onRequest(request);
+          if (close) socket.destroy();
+        }
+      } catch (error) {
+        if (!(error instanceof RequestParseError)) throw error;
+        logger.error("[Orbyte] Invalid request", error.code);
+        socket.destroy();
       }
     },
   });

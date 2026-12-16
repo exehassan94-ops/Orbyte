@@ -2,6 +2,133 @@
 
 Orbyte parses HTTP/1.1 requests and writes buffered or streamed responses over TCP.
 
+## HTTPS
+
+```js
+import { createServer } from "orbyte-server";
+
+const app = createServer({
+  port: 8443,
+  tls: {
+    certFile: process.env.ORBYTE_CERT_FILE,
+    keyFile: process.env.ORBYTE_KEY_FILE,
+    handshakeTimeoutMs: 10000,
+  },
+});
+app.get("/", (_, res) => res.text("Welcome"));
+await app.listen();
+```
+
+Set both paths before running this example. Use a PEM certificate chain
+(leaf first) and its matching unencrypted PEM private key. Keep the key
+outside the repository and static roots, readable only by the service account.
+Restart after renewal. Missing files, invalid leaf dates or a mismatched key
+reject startup. Omitting `tls` selects plain TCP. Clients must still verify
+the hostname and certificate chain. Use a trusted issuer for deployment.
+
+[Node TLS](https://nodejs.org/api/tls.html#tlscreateserveroptions-secureconnectionlistener)
+handles the handshake. Orbyte requires TLS 1.3 and advertises only HTTP/1.1
+via ALPN. Older clients cannot connect. Pending handshakes count toward the
+connection limit and have a separate 10 second default deadline. The same
+Orbyte parser, request limits, timeouts and static path checks run on both
+transports.
+
+Orbyte closes malformed requests without dispatching subsequent bytes.
+It rejects duplicate or conflicting framing fields and `Connection` tokens
+that name Host, Content-Length or Transfer-Encoding. Any `Expect` field
+receives 417 because interim responses are unsupported. Configure any
+upstream proxy to reject ambiguous [message framing](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3)
+as well.
+
+## Server configuration
+
+```js
+import { createServer, logger } from "orbyte-server";
+
+const app = createServer({
+  env: true,
+  maxConnections: 100,
+  limits: { maxBodyBytes: 1048576 },
+});
+app.use(logger());
+app.get("/", (req, res) => res.text("Welcome"));
+app.get("/old", (req, res) => res.redirect("/", 308));
+app.notFound((req, res) => res.html("<h1>Page not found</h1>"));
+app.errorPage(500, (req, res) => res.text("Request failed"));
+await app.listen();
+process.once("SIGINT", () => app.close());
+```
+
+Environment access defaults to off. Use `env: true` for process.env or pass
+an environment object. To load a file, use Node's `--env-file=.env` option
+with your script. The [environment template](../.env.example) lists defaults.
+Precedence is listen port, explicit options, environment, then defaults.
+Numeric environment settings accept unsigned decimal integers.
+
+The HTTP listener waits 15 seconds for the first byte or another request
+on a persistent connection (`idleTimeoutMs`). Idle connections close quietly.
+Once parsing starts, `requestTimeoutMs` allows 30 seconds for the complete
+message, including the body. Fragments do not extend the deadline. Expiry
+sends 408 and closes. Zero disables the corresponding timer. These timers
+exclude handler execution and response writes. Shutdown drops idle sockets,
+lets active responses finish and enforces `shutdownTimeoutMs` (5000 by default).
+
+### Performance and reliability
+
+Each response write has a 30 second deadline (`writeTimeoutMs`, environment
+variable `ORBYTE_WRITE_TIMEOUT_MS`). Zero disables it. The clock restarts for
+each file chunk, so a progressing download can take longer. A stalled write
+closes the socket and releases the file without sending a second status.
+Handlers and disk reads have no execution deadline.
+
+Set `maxRequestsPerConnection` or `ORBYTE_MAX_REQUESTS_PER_CONNECTION` to a
+positive integer to rotate keep-alive connections. Zero allows unlimited
+reuse by default. The final allowed reply signals `Connection: close` and
+Orbyte ignores any additional pipelined requests on that socket.
+
+Request-line and header scratch buffers start at up to 256 bytes each and
+grow geometrically within the configured limits. The header parser reuses
+the longest field's capacity across fields. Counting explicit Buffer.alloc
+bytes over 10,000 benchmark requests gave 512 bytes per GET, down from 24,576.
+This counts parser buffers only and excludes JavaScript objects and socket memory.
+
+Run `npm run benchmark` from the repository root. The optional
+`npm run benchmark -- --python` also requires Python 3 on PATH as `python`
+on Windows or `python3` elsewhere. Each reference server runs in its own
+process. Only the Node reference imports `node:http`. The same TCP client
+warms up each server with 2,000 requests, then sends 10,000 GETs over 16
+new loopback connections, one outstanding request per client. It verifies
+the status, length and five-byte body. Throughput includes connection setup.
+Latency runs from each write to its complete response.
+
+One Windows x64 run with Node 26.15.0 and Python 3.12.10 produced these results.
+
+| Server | Requests/s | p95 latency (ms) |
+| --- | ---: | ---: |
+| Orbyte before Phase 10 | 15,983 | 2.099 |
+| Orbyte after Phase 10 | 22,992 | 2.055 |
+| Node HTTP | 50,333 | 0.668 |
+| Python http.server | 14,994 | 2.078 |
+
+The baseline was a separate run. Across two final runs Orbyte measured
+17,365–22,992 requests/s. Scheduling, client CPU and runtime warm-up
+affect results. The references use minimal handlers while Orbyte includes
+route dispatch. Repeat measurements locally before drawing conclusions.
+TLS, disk throughput and production traffic are outside this benchmark.
+
+### Helpers and error pages
+
+- `req.get(name)` returns the first header value or undefined. `req.getAll(name)`
+  returns a copy of all values. `req.is("application/json")` compares the
+  Content-Type without parameters. Header names are case insensitive.
+- `res.statusCode` reports the selected or prepared status. `res.redirect(path, status)`
+  defaults to 302 and accepts local absolute paths and 301, 302, 303, 307 or 308.
+- `app.notFound(handler)` registers the 404 page. `app.errorPage(status, handler)`
+  customizes automatic routing failures. A 500 page also handles errors
+  forwarded through the error middleware before a reply is prepared. Pages
+  inherit the status and any Allow header. Explicit replies, parser failures
+  and already prepared responses bypass these pages.
+
 ## Middleware
 
 ```js
@@ -74,7 +201,7 @@ requests. It also verified POST, HEAD, OPTIONS, 404 and 405 responses.
 The routing integration suite holds 16 handlers open together to check
 request isolation. A separate pipelined test checks ordered replies across
 a missing route and a handler failure, then confirms dispatch stops at 500.
-Throughput measurement remains scheduled for Phase 10.
+The [benchmark](#performance-and-reliability) exercises a single routed GET.
 
 ### Server API
 

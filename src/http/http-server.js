@@ -4,11 +4,15 @@ import { RequestParseError } from "./parser/request-parser.js";
 import { binary, empty, html, json, text } from "./response.js";
 import { serializeHead } from "./serializer.js";
 import { streamFile } from "../static/file-stream.js";
+import { addRequestHelpers } from "./request.js";
+import { createLifecycle } from "./connection-lifecycle.js";
+import { resolveConfig } from "../core/config.js";
 
 function errorStatus(code) {
   switch (code) {
     case "BODY_TOO_LARGE": return 413;
     case "LINE_TOO_LONG": return 414;
+    case "UNSUPPORTED_EXPECTATION": return 417;
     case "HEADERS_TOO_LARGE":
     case "TOO_MANY_FIELDS": return 431;
     case "UNSUPPORTED_TRANSFER_ENCODING": return 501;
@@ -19,6 +23,7 @@ function errorStatus(code) {
 
 
 async function respond(handler, request) {
+  addRequestHelpers(request);
   const { method, close } = request;
   let response;
   let selectedStatus;
@@ -50,11 +55,20 @@ async function respond(handler, request) {
     if (settings.status < 200) throw new RangeError("Expected a final status");
     if (close) settings.close = true;
     const wire = format(...args, settings);
-    response = { wire, close: settings.close };
+    response = { wire, close: settings.close, status: settings.status ?? (format === empty ? 204 : 200) };
   }
 
   const reply = {
     get prepared() { return response !== undefined; },
+    get statusCode() { return response?.status ?? selectedStatus ?? 200; },
+    redirect(location, status = 302) {
+      if (typeof location !== "string" || !location.startsWith("/") ||
+          location.startsWith("//") || /[\\\x00-\x20\x7f]/.test(location)) {
+        throw new TypeError("Expected a local absolute path");
+      }
+      if (![301, 302, 303, 307, 308].includes(status)) throw new RangeError("Invalid redirect status");
+      reply.empty({ status, headers: { Location: location } });
+    },
     setHeader(name, value) {
       if (response) throw new Error("Response already prepared");
       if (typeof name !== "string" || typeof value !== "string") {
@@ -101,21 +115,42 @@ async function respond(handler, request) {
 }
 
 // Waiting for the write callback bounds outstanding writes to one per socket.
-function write(socket, wire) {
+function write(socket, wire, timeoutMs) {
   return new Promise((resolve, reject) => {
-    socket.write(wire, (error) => error ? reject(error) : resolve());
+    let deadline;
+    socket.write(wire, (error) => {
+      clearTimeout(deadline);
+      if (error) reject(error);
+      else resolve();
+    });
+    if (timeoutMs) {
+      deadline = setTimeout(() => {
+        // A partial response cannot be replaced with another HTTP status.
+        socket.destroy();
+        reject(new Error("Response write timed out"));
+      }, timeoutMs);
+    }
   });
 }
 
-export async function listenHttp({ onRequest, limits, logger = console, ...transport } = {}) {
+export async function listenHttp(options = {}) {
+  const {
+    onRequest, limits, logger = console, idleTimeoutMs, requestTimeoutMs,
+    writeTimeoutMs, maxRequestsPerConnection, ...transport
+  } = resolveConfig(options);
   if (typeof onRequest !== "function") throw new TypeError("A request handler is required");
-  return listenTcp({
+  const lifecycle = createLifecycle({ idleTimeoutMs, requestTimeoutMs });
+  const server = await listenTcp({
     ...transport,
     logger,
     allowHalfOpen: true,
     async onConnection(socket) {
+      const connection = lifecycle.track(socket);
+      const send = (bytes) => write(socket, bytes, writeTimeoutMs);
+      let served = 0;
       try {
-        for await (const request of readRequests(socket, limits)) {
+        for await (const request of readRequests(socket, limits, connection)) {
+          if (++served === maxRequestsPerConnection) request.close = true;
           let response;
           try {
             response = await respond(onRequest, request);
@@ -125,9 +160,9 @@ export async function listenHttp({ onRequest, limits, logger = console, ...trans
           }
           try {
             if (socket.destroyed) return;
-            await write(socket, response.wire);
+            await send(response.wire);
             if (response.file && response.length) {
-              await streamFile(response.file, response.length, (chunk) => write(socket, chunk));
+              await streamFile(response.file, response.length, send);
             }
           } finally {
             await response.file?.close();
@@ -136,10 +171,18 @@ export async function listenHttp({ onRequest, limits, logger = console, ...trans
         }
       } catch (error) {
         if (!(error instanceof RequestParseError) || socket.destroyed) throw error;
-        await write(socket, empty({ status: errorStatus(error.code), close: true }));
+        await send(empty({ status: errorStatus(error.code), close: true }));
+      } finally {
+        connection.clear();
       }
       // Flush the final response even when the client already sent FIN.
       if (!socket.destroyed) socket.destroySoon();
     },
   });
+  const close = server.close;
+  server.close = () => {
+    lifecycle.drain();
+    return close();
+  };
+  return server;
 }

@@ -42,6 +42,7 @@ function parseLine(line) {
 
 export class RequestLineParser {
   #bytes;
+  #limit;
   #length = 0;
   #closed = false;
 
@@ -49,7 +50,8 @@ export class RequestLineParser {
     if (!Number.isSafeInteger(maxLineBytes) || maxLineBytes < 2) {
       throw new RangeError("maxLineBytes must include space for CRLF");
     }
-    this.#bytes = Buffer.alloc(maxLineBytes);
+    this.#limit = maxLineBytes;
+    this.#bytes = Buffer.alloc(Math.min(256, maxLineBytes));
   }
 
   push(chunk) {
@@ -70,9 +72,14 @@ export class RequestLineParser {
       }
       // Reserve enough room to finish the line even if CR and LF arrive separately.
       const required = byte === 13 ? 2 : 3;
-      if (this.#length + required > this.#bytes.length) {
+      if (this.#length + required > this.#limit) {
         this.#closed = true;
         throw new RequestLineError("LINE_TOO_LONG");
+      }
+      if (this.#length === this.#bytes.length) {
+        const next = Buffer.alloc(Math.min(this.#limit, this.#length * 2));
+        this.#bytes.copy(next);
+        this.#bytes = next;
       }
       this.#bytes[this.#length++] = byte;
     }

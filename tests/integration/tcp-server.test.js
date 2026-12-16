@@ -86,7 +86,8 @@ test("a handler failure closes only the affected connection", async (t) => {
     },
   });
   assert.equal((await buffer(await connect(t, server))).length, 0);
-  assert.equal(errors[0].at(-1), "handler failed");
+  assert.equal(errors[0][0], "[Orbyte] Client error");
+  assert.doesNotMatch(JSON.stringify(errors), /handler failed/);
   assert.equal((await buffer(await connect(t, server))).toString(), "healthy");
 });
 

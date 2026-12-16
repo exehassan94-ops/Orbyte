@@ -1,0 +1,40 @@
+# Error handling
+
+Use explicit responses for expected failures. Reserve error middleware for
+unexpected exceptions and rejected work. Add the following before the
+[quick start](getting-started.md) listener.
+
+```js
+app.notFound((req, res) => res.json({ error: "Route missing" }));
+app.errorPage(405, (req, res) => res.text("Method unavailable"));
+
+app.get("/failure", async () => {
+  throw new Error("Example failure");
+});
+app.onError((error, req, res, next) => {
+  res.status(500).json({ error: "Request failed" });
+});
+```
+
+Visit `/missing` for a JSON 404, send POST to `/` for 405 with Allow, or
+visit `/failure` for a JSON 500. Keep stack traces and secrets out of replies.
+
+## Which handler runs?
+
+- An explicit `res.status(404).empty()` finishes the request directly.
+  Automatic routing failures use `app.errorPage(status, render)` when
+  registered. `app.notFound` is shorthand for 404. Renderers inherit the
+  status and any Allow field. Register each status only once.
+- Throw, reject or call `next(error)` before preparing a response. An
+  upstream middleware can catch the failure and reply. Otherwise error
+  handlers run in order with a default status of 500. Use `next()` to pass
+  the same error or `next(otherError)` to replace it.
+- A registered 500 page is the final renderer for forwarded errors. If
+  nothing handles the failure, or a handler fails after preparing its reply,
+  the HTTP layer falls back to an empty 500 and closes the connection.
+  A failure during streaming closes the socket without a second response.
+- Parser errors bypass application handlers. See [troubleshooting](troubleshooting.md)
+  for request limits, unsupported expectations and timeouts.
+
+Catch startup failures around `await app.listen()`. A bind error or invalid
+TLS configuration occurs before requests can reach middleware.

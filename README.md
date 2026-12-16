@@ -11,7 +11,39 @@
 **Primary protocol:** HTTP/1.1  
 **Project type:** Independent HTTP server and lightweight web framework
 
+## Developer guides
+
+Orbyte is currently private and unpublished. Start from this checkout.
+
+| Goal | Guides |
+| --- | --- |
+| Run your first server | [Installation](docs/installation.md) · [Quick start](docs/getting-started.md) |
+| Build an application | [API reference](docs/api.md) · [Routing](docs/routing.md) · [Middleware](docs/middleware.md) |
+| Serve content | [Static files](docs/static-files.md) · [HTTPS](docs/https.md) |
+| Manage a server | [Configuration](docs/configuration.md) · [Error handling](docs/error-handling.md) · [Troubleshooting](docs/troubleshooting.md) |
+| Work on Orbyte | [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) |
+
 ### Current implementation
+
+Phase 10 reduces parser allocations, bounds stalled response writes and adds
+an optional keep-alive request cap. Run `npm run benchmark` to compare Orbyte
+with a separate Node HTTP process. Add `-- --python` for a Python 3 reference.
+See [performance and reliability](docs/architecture.md#performance-and-reliability)
+for settings, measurements and limitations.
+
+Phase 9 adds [HTTPS configuration](docs/architecture.md#https), TLS handshake
+deadlines and stricter HTTP/1.1 request validation. Run `npm test` with OpenSSL
+available on PATH or bundled with Git for Windows. The HTTPS tests generate
+temporary localhost certificates without changing system trust.
+
+Phase 8 adds [server configuration and helpers](docs/architecture.md#server-configuration),
+custom error pages, request deadlines and idle connection cleanup.
+Pass `{ env: true }` to `createServer` to read the settings listed in
+[`.env.example`](.env.example). Explicit options override environment values.
+Run `node --test tests/unit/config.test.js tests/integration/features.test.js`
+to check these features.
+
+### Middleware
 
 Phase 7 adds [middleware](docs/architecture.md#middleware), including global
 and route-specific handlers, error handling, logging, JSON parsing and CORS.

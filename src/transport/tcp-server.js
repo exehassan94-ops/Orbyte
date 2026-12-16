@@ -1,5 +1,6 @@
 import { once } from "node:events";
 import { createServer } from "node:net";
+import { createTlsServer } from "../security/tls-server.js";
 
 export async function listenTcp({
   host = "127.0.0.1",
@@ -8,6 +9,7 @@ export async function listenTcp({
   shutdownTimeoutMs = 5000,
   logger = console,
   allowHalfOpen = false,
+  tls,
   onConnection,
 } = {}) {
   if (typeof onConnection !== "function") {
@@ -28,15 +30,13 @@ export async function listenTcp({
   }
 
   const sockets = new Set();
-  const server = createServer({ allowHalfOpen }, (socket) => {
+  function handleConnection(socket) {
     const peer = `${socket.remoteAddress}:${socket.remotePort}`;
-    sockets.add(socket);
-    socket.on("error", (error) => {
-      logger.error("[Orbyte] Client error", peer, error.message);
+    socket.on("error", () => {
+      logger.error("[Orbyte] Client error", peer);
       socket.destroy();
     });
     socket.once("close", () => {
-      sockets.delete(socket);
       logger.info("[Orbyte] Disconnected", peer);
     });
     logger.info("[Orbyte] Connected", peer);
@@ -45,11 +45,19 @@ export async function listenTcp({
     } catch (error) {
       socket.destroy(error);
     }
+  }
+  const server = tls === undefined
+    ? createServer({ allowHalfOpen }, handleConnection)
+    : await createTlsServer(tls, allowHalfOpen, handleConnection);
+  // Count the underlying TCP connection even before a TLS handshake completes.
+  server.prependListener("connection", (socket) => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
   });
   server.maxConnections = maxConnections;
   server.listen({ host, port });
   await once(server, "listening");
-  server.on("error", (error) => logger.error("[Orbyte] Server error", error.message));
+  server.on("error", () => logger.error("[Orbyte] Server error"));
   const address = server.address();
   logger.info(`[Orbyte] Listening on ${address.address}:${address.port}`);
 
