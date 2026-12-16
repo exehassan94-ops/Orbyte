@@ -1,15 +1,20 @@
 # Release checks
 
 The [repository](https://github.com/exehassan94-ops/Orbyte) is public.
-The unpublished npm package is at `0.0.0`. This version identifies the development
+The [website](https://orbyte-qs8g.onrender.com/) runs on Orbyte on Render's
+Free plan. Deployments are manual. The unpublished npm package is at
+`0.0.0`. This version identifies the development
 checkout. Leave `private: true` in place until the owner authorizes a release.
 
 ## Phase 12 results
 
-On 2026-12-16, all 154 tests passed with zero skips on Windows x64 using
-Node 22.24.0, 24.24.0 and 26.15.0. Headless Chrome and Edge loaded the
+On 2026-12-16, all 157 tests passed with zero skips on Windows x64 using
+Node 22.24.0, 24.24.0 and 26.15.0. The suite included curl and the three
+security regression areas below. In earlier browser checks, Chrome and Edge loaded the
 static example and displayed the expected byte counts for all four assets.
 The isolated package check passed with npm 11.21.3 on Node 26.15.0.
+The dry run listed 33 files. The engine has no runtime dependencies.
+The playground audit reported zero known vulnerabilities.
 These checks cover the listed versions and environment only.
 
 ## Verify a candidate
@@ -32,7 +37,8 @@ These checks cover the listed versions and environment only.
    package metadata, README and the [MIT license](../LICENSE). The package
    check verifies the installed license text and MIT identifier. Keep tests,
    examples, benchmark code, keys, environment files and website assets out.
-   The README's relative guide links refer to the repository checkout.
+   The README links to online guides for archive users. Its relative guide
+   links refer to the repository checkout.
 
 ## Test coverage
 
@@ -65,6 +71,8 @@ Keep the manifest and lockfile versions aligned.
 - Recheck `npm view orbyte-server name version --registry=https://registry.npmjs.org`.
   The public registry returned 404 on 2026-12-16. This does not establish
   ownership or guarantee that npm will accept the name.
-- Review security, release notes, intended version, packaged documentation
-  and all test results before requesting explicit publication approval.
-  None of the checks above publishes a package.
+- Review the [draft release notes](../CHANGELOG.md). The proposed first
+  preview is `0.1.0`, subject to owner approval. Keep `0.0.0` until then.
+- Push the reviewed documentation before release so the online links resolve.
+  After any version change, repeat the checks against the exact candidate.
+  Publishing requires separate, explicit approval.

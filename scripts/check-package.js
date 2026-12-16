@@ -16,6 +16,9 @@ try {
   ]);
   const [archive] = JSON.parse(stdout);
   assert.equal(archive.name, "orbyte-server");
+  const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
+  assert.equal(archive.version, lock.version);
+  assert.equal(archive.version, lock.packages[""].version);
   for (const { path } of archive.files) {
     assert.match(path, /^(?:src\/[a-z0-9/-]+\.js|package\.json|README\.md|LICENSE(?:\.md)?)$/);
   }
@@ -29,6 +32,13 @@ try {
   const installed = join(cwd, "node_modules", archive.name);
   const manifest = JSON.parse(await readFile(join(installed, "package.json"), "utf8"));
   assert.equal(manifest.license, "MIT");
+  assert.equal(manifest.engines.node, ">=22");
+  assert.deepEqual(manifest.dependencies ?? {}, {});
+  assert.equal(manifest.repository.url, "git+https://github.com/exehassan94-ops/Orbyte.git");
+  const readme = await readFile(join(installed, "README.md"), "utf8");
+  assert.ok(readme.includes("](" + manifest.homepage + ")"), "Missing website link");
+  assert.ok(readme.includes("https://github.com/exehassan94-ops/Orbyte/tree/main/docs"),
+    "Missing online guides");
   assert.deepEqual(await readFile(join(installed, "LICENSE")), await readFile("LICENSE"));
   // Resolve exports from an independent consumer, outside package self-reference.
   await writeFile(join(cwd, "consumer.mjs"), `

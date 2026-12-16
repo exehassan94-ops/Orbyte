@@ -26,6 +26,10 @@ See [dependency review](CONTRIBUTING.md#dependency-license-review).
 
 Orbyte is open source on [GitHub](https://github.com/exehassan94-ops/Orbyte).
 Clone the repository to get started. The npm package is unpublished.
+If you're reading this from a package archive, open the
+[online guides](https://github.com/exehassan94-ops/Orbyte/tree/main/docs)
+and [release notes](https://github.com/exehassan94-ops/Orbyte/blob/main/CHANGELOG.md)
+on GitHub. The relative links below assume a repository checkout.
 
 | Goal | Guides |
 | --- | --- |
