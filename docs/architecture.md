@@ -2,6 +2,64 @@
 
 Orbyte parses HTTP/1.1 requests and writes buffered or streamed responses over TCP.
 
+## Middleware
+
+```js
+import { createServer, cors, json, logger } from "orbyte-server";
+
+const app = createServer();
+app.use(logger(), cors({ origins: ["https://app.example"] }));
+app.post("/messages", json({ limit: 4096 }), (req, res) => {
+  res.json({ received: req.body });
+});
+app.onError((error, req, res, next) => {
+  res.status(500).json({ error: "Request failed" });
+});
+await app.listen(8080);
+```
+
+### Execution and errors
+
+Orbyte resolves the path first so global middleware can read `req.params`
+and the registered pattern in `req.route`. Global functions registered with
+`app.use(...functions)` run in registration order before route functions,
+including for automatic HTTP replies. A route takes its path followed by
+one or more functions. The last function usually prepares the response.
+Parser failures occur before middleware.
+
+Use `await next()` to continue and run cleanup in reverse order. To stop,
+prepare a response and return. Calling next twice or after a response is
+prepared is an error. Orbyte waits for downstream work even when next is
+called without await. Use `res.prepared` to check whether a reply exists.
+`res.setHeader(name, value)` sets a string field before the reply is prepared.
+Repeated Vary values are combined. Other duplicate fields between middleware
+and reply options are rejected. Framing headers remain serializer-controlled.
+
+Throw, reject or call `next(error)` to signal failure. An upstream function
+can catch a rejection and prepare a reply. Otherwise `app.onError(...handlers)`
+runs in order with (error, req, res, next) and a default status of 500.
+Use next() to forward the current error or next(error) to replace it.
+An unhandled failure or failure after response preparation uses the HTTP
+server's empty 500 fallback and closes the connection.
+
+### Built-ins
+
+- `logger({ write })` passes the method and route pattern to a sync or async
+  function. It defaults to console.info. Unmatched routes use null. The
+  logger omits raw paths, query strings, headers and bodies.
+- `json({ limit })` parses UTF-8 application/json and application/*+json
+  payloads into `req.body` and keeps the original Buffer in `req.rawBody`.
+  Other media types pass through. Empty or malformed JSON returns 400,
+  oversized JSON returns 413 and unsupported encodings return 415.
+  The default is 1 MiB. This middleware runs after request buffering, so
+  configure the server's maxBodyBytes limit separately.
+- CORS is off until registered. `cors()` permits any origin without credentials.
+  Pass `origins` as a list of exact HTTP or HTTPS origins to restrict sharing.
+  Preflight checks the target route's methods and the configured
+  `allowedHeaders` list (default Content-Type). Accepted preflights return
+  204 and denied ones return 403. Other disallowed origins receive no
+  allow-origin header. CORS does not authenticate callers.
+
 ## Routing
 
 ### Verification
@@ -26,7 +84,7 @@ Register handlers with `app.get`, `app.post`, `app.put`, `app.patch`, `app.delet
 `app.head` and `app.options`. Each accepts a path and a handler and returns
 the app. The handler receives the parsed request and reply. `req.params`
 contains decoded captures or an empty object. `req.query` is URLSearchParams
-and `req.body` remains a Buffer. HEAD fallback preserves `req.method`.
+and `req.body` starts as a Buffer. HEAD fallback preserves `req.method`.
 
 The response methods below also support `res.status(201).json(value)`.
 An explicit status in the final helper options takes priority. `res.send`

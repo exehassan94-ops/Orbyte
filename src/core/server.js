@@ -1,19 +1,43 @@
 import { listenHttp } from "../http/http-server.js";
 import { METHODS, Router } from "../router/router.js";
+import { runMiddleware, validateMiddleware } from "../middleware/middleware-engine.js";
 
 export function createServer(options = {}) {
   const router = new Router();
+  const globalStack = [];
+  const errorStack = [];
   const config = { ...options };
   let listener;
 
-  function dispatch(request, reply) {
+  async function dispatch(request, reply) {
     const route = router.resolve(request.method, request.path);
-    if (!route.handler) return reply.empty(route);
     request.params = route.params ?? Object.create(null);
-    return route.handler(request, reply);
+    request.route = route.path;
+    request.allowedMethods = () => router.allowedMethods(request.path);
+    const endpoint = route.handler ?? (() => reply.empty(route));
+    try {
+      await runMiddleware([...globalStack, endpoint], request, reply);
+      if (!reply.prepared) throw new Error("Missing response");
+    } catch (error) {
+      if (reply.prepared || !errorStack.length) throw error;
+      reply.status(500);
+      await runMiddleware([...errorStack], request, reply, error);
+    }
   }
 
   const app = {
+    onError(...handlers) {
+      validateMiddleware(handlers);
+      errorStack.push(...handlers);
+      return app;
+    },
+
+    use(...handlers) {
+      validateMiddleware(handlers);
+      globalStack.push(...handlers);
+      return app;
+    },
+
     async listen(port = config.port, callback) {
       if (typeof port === "function" && callback === undefined) {
         callback = port;
@@ -52,8 +76,9 @@ export function createServer(options = {}) {
   };
 
   for (const method of METHODS) {
-    app[method.toLowerCase()] = (path, handler) => {
-      router.register(method, path, handler);
+    app[method.toLowerCase()] = (path, ...handlers) => {
+      validateMiddleware(handlers);
+      router.register(method, path, (req, res) => runMiddleware(handlers, req, res));
       return app;
     };
   }

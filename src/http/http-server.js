@@ -22,9 +22,28 @@ async function respond(handler, request) {
   const { method, close } = request;
   let response;
   let selectedStatus;
+  const fields = new Map();
+
+  function mergeHeaders(headers = {}) {
+    if (!fields.size) return headers;
+    if (!headers || typeof headers !== "object" ||
+        ![Object.prototype, null].includes(Object.getPrototypeOf(headers))) {
+      throw new TypeError("Expected a plain response headers object");
+    }
+    const merged = Object.assign(Object.create(null), headers);
+    for (const [key, [name, value]] of fields) {
+      const existing = Object.keys(merged).find((field) => field.toLowerCase() === key);
+      if (!existing) merged[name] = value;
+      else if (key === "vary") merged[existing] += ", " + value;
+      else throw new Error("Duplicate response header: " + name);
+    }
+    return merged;
+  }
+
   function prepare(format, args, options = {}) {
     if (response) throw new Error("Only one response is allowed");
     const settings = { ...options, method };
+    settings.headers = mergeHeaders(settings.headers);
     if (selectedStatus !== undefined && settings.status === undefined) {
       settings.status = selectedStatus;
     }
@@ -35,6 +54,17 @@ async function respond(handler, request) {
   }
 
   const reply = {
+    get prepared() { return response !== undefined; },
+    setHeader(name, value) {
+      if (response) throw new Error("Response already prepared");
+      if (typeof name !== "string" || typeof value !== "string") {
+        throw new TypeError("Expected a header name and value");
+      }
+      const key = name.toLowerCase();
+      if (key === "vary" && fields.has(key)) value = fields.get(key)[1] + ", " + value;
+      fields.set(key, [name, value]);
+      return reply;
+    },
     status(code) {
       if (response) throw new Error("Response already prepared");
       if (!Number.isInteger(code) || code < 200 || code > 599) {
@@ -56,7 +86,7 @@ async function respond(handler, request) {
     empty: (options) => prepare(empty, [], options),
     file(file, length, headers) {
       if (response) throw new Error("Only one response is allowed");
-      const wire = serializeHead({ method, length, headers, close });
+      const wire = serializeHead({ method, length, headers: mergeHeaders(headers), close });
       response = { wire, close, file, length: method === "HEAD" ? 0 : length };
     },
   };

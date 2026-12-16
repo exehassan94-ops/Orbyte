@@ -13,8 +13,24 @@
 
 ### Current implementation
 
-Phase 6E verified the [router](docs/architecture.md#routing) in the browser,
-with curl and over concurrent TCP connections.
+Phase 7 adds [middleware](docs/architecture.md#middleware), including global
+and route-specific handlers, error handling, logging, JSON parsing and CORS.
+The [router](docs/architecture.md#routing) still works without middleware.
+
+### Middleware example
+
+Run `node examples/middleware/server.js` from the project root. In a second
+PowerShell terminal, send a message to the local example.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/messages -ContentType application/json -Body '{"text":"Orbyte"}'
+```
+
+The response echoes the text. The example stores no messages. Stop the
+server with Ctrl+C before running another example on the same port.
+
+Run `node --test tests/unit/middleware.test.js tests/integration/middleware.test.js`
+to check ordering, asynchronous dispatch, errors, built-ins and request isolation.
 
 ### Routing example
 

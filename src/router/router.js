@@ -79,6 +79,11 @@ export class Router {
     return this.#select(method, this.#lookup(path));
   }
 
+  allowedMethods(path) {
+    const methods = path === null ? this.#registered : this.#lookup(path)?.methods;
+    return methods ? allowedMethods(methods).split(", ") : [];
+  }
+
   // Return a handler match or an automatic empty HTTP response.
   resolve(method, path) {
     if (!METHODS.includes(method)) return { status: 501 };
