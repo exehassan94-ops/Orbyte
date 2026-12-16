@@ -3,6 +3,8 @@
 
 > Build the web server, understand the internet, and give developers control over every layer.
 
+**[Visit the live Orbyte website](https://orbyte-qs8g.onrender.com/)** · Hosted on Orbyte itself. The first visit after inactivity may take about a minute.
+
 **Project name:** Orbyte  
 **Proposed npm package:** `orbyte-server`  
 **Language:** JavaScript (ES Modules)  
