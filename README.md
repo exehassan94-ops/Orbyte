@@ -34,6 +34,15 @@ Orbyte is currently private and unpublished. Start from this checkout.
 
 ### Current implementation
 
+Run `npm --prefix playground ci` once, then `node playground/server.js` to serve
+the [React website](http://127.0.0.1:3000/) on Orbyte. Explore the interactive request walkthrough, code examples and
+feature roadmap. See the [website guide](playground/README.md) for setup.
+
+Handlers have a [30-second default deadline](docs/configuration.md) and
+receive a cancellation signal. Transport logging failures are isolated.
+[Static assets](docs/static-files.md) are inventoried at startup. Recreate
+the static handler after deploying changes.
+
 Phase 12 adds [release checks](docs/release.md) for large uploads, package
 contents and installation in an isolated consumer project. Run `npm test`
 and `npm run test:package` from the checkout. Orbyte remains private at
@@ -173,8 +182,9 @@ the port. Stop the server with Ctrl+C. Use the TCP client for this example
 because browsers expect HTTP responses.
 
 With Node.js 22+ and npm, run `npm test` from the project root for a single
-test run or `npm run test:watch` to rerun tests as files change. No dependency
-installation is needed. See the [architecture notes](docs/architecture.md)
+test run or `npm run test:watch` to rerun tests as files change. Install the
+website dependencies first for the site integration test. The engine itself
+remains dependency-free. See the [architecture notes](docs/architecture.md)
 for networking fundamentals, design decisions and contribution conventions.
 
 ---

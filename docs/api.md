@@ -43,6 +43,7 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 | `is(type)` | Compares Content-Type ignoring case and parameters. |
 | `body`, `rawBody` | A Buffer initially. JSON middleware preserves the original as `rawBody` and replaces `body` with parsed data. |
 | `close` | True when the client requested closure or the request cap was reached. |
+| `signal` | An AbortSignal triggered by handler timeout or socket closure during dispatch. Pass it to cancellable work. |
 
 ## Response
 

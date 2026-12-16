@@ -5,7 +5,7 @@ checkout. Leave `private: true` in place until the owner authorizes a release.
 
 ## Phase 12 results
 
-On 2026-12-16, all 147 tests passed with zero skips on Windows x64 using
+On 2026-12-16, all 154 tests passed with zero skips on Windows x64 using
 Node 22.24.0, 24.24.0 and 26.15.0. Headless Chrome and Edge loaded the
 static example and displayed the expected byte counts for all four assets.
 The isolated package check passed with npm 11.21.3 on Node 26.15.0.
@@ -34,6 +34,11 @@ These checks cover the listed versions and environment only.
    The README's relative guide links refer to the repository checkout.
 
 ## Test coverage
+
+- [Security regressions](../tests/security/hardening.test.js) cover transport
+  logger failures, handler deadlines, disconnect cancellation and static
+  file replacement. Check that application I/O honors cancellation and
+  deploy static assets from a trusted read-only tree.
 
 - [Large uploads](../tests/integration/large-body.test.js) check simultaneous
   fixed-length and chunked 1 MiB requests, byte integrity, a following request

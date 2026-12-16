@@ -35,6 +35,14 @@ the listener to assets, follow the [standalone example](../examples/static-files
 
 ## File policy
 
+At startup Orbyte scans the public tree and records file identities without
+loading file contents. Use a filesystem with stable file identifiers.
+New, replaced or modified assets can return 404 until you recreate the
+handler or restart the example. Build a fresh handler after each deployment.
+The scan needs directory read access and uses memory proportional to the
+number of assets. Keep the tree read-only while serving, including during
+streams. See [identity checks](architecture.md#static-path-resolution).
+
 - Use a trusted, stable directory dedicated to public assets. Keep credentials,
   source code and writable upload directories outside it.
 - A trailing slash resolves to `index.html`. Directories have no listing.

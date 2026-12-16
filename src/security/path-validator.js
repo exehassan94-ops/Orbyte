@@ -1,4 +1,4 @@
-import { lstat, realpath, stat } from "node:fs/promises";
+import { lstat, opendir, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 
 const DEVICE =
@@ -43,6 +43,32 @@ function segments(path) {
   if (path.endsWith("/")) parts.pop();
   if (parts.length > 64) throw new StaticPathError("PATH_TOO_DEEP");
   return parts.map(decodeSegment);
+}
+
+// Capture identities during trusted setup, before accepting any requests.
+// BigInt preserves the full filesystem identifiers, including on Windows.
+function identity(info) {
+  return [info.dev, info.ino, info.birthtimeNs, info.ctimeNs, info.mtimeNs, info.size].join(":");
+}
+
+export async function createAssetCheck(base, maxFileBytes) {
+  const files = new Map();
+  async function scan(directory, depth) {
+    for await (const entry of await opendir(directory)) {
+      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+      const path = join(directory, entry.name);
+      const info = await lstat(path, { bigint: true });
+      if (info.isDirectory() && depth < 64) {
+        await scan(path, depth + 1);
+      } else if (info.isFile() && info.nlink === 1n && info.size <= maxFileBytes) {
+        if (info.ino === 0n) throw new Error("Static assets require stable file identifiers");
+        files.set(path, identity(info));
+      }
+    }
+  }
+  await scan(base, 1);
+  return (path, info) => info.isFile() && info.nlink === 1n &&
+    info.size <= maxFileBytes && files.get(path) === identity(info);
 }
 
 // Configure once with a trusted, stable directory. No file contents are read.

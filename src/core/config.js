@@ -33,6 +33,7 @@ export function resolveConfig(options = {}) {
     writeTimeoutMs: integer(config.writeTimeoutMs, source.ORBYTE_WRITE_TIMEOUT_MS, 30000, 0, timerMax),
     shutdownTimeoutMs: integer(config.shutdownTimeoutMs, source.ORBYTE_SHUTDOWN_TIMEOUT_MS, 5000, 0, timerMax),
     requestTimeoutMs: integer(config.requestTimeoutMs, source.ORBYTE_REQUEST_TIMEOUT_MS, 30000, 0, timerMax),
+    handlerTimeoutMs: integer(config.handlerTimeoutMs, source.ORBYTE_HANDLER_TIMEOUT_MS, 30000, 0, timerMax),
     idleTimeoutMs: integer(config.idleTimeoutMs, source.ORBYTE_IDLE_TIMEOUT_MS, 15000, 0, timerMax),
     limits: {
       maxLineBytes: integer(limits.maxLineBytes, source.ORBYTE_MAX_LINE_BYTES, 8192, 2, constants.MAX_LENGTH),

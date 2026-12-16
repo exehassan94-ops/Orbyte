@@ -33,6 +33,7 @@ such as `env: { ORBYTE_PORT: "8081" }` for isolated tests.
 | `maxRequestsPerConnection` | `ORBYTE_MAX_REQUESTS_PER_CONNECTION` | 0 |
 | `idleTimeoutMs` | `ORBYTE_IDLE_TIMEOUT_MS` | 15000 |
 | `requestTimeoutMs` | `ORBYTE_REQUEST_TIMEOUT_MS` | 30000 |
+| `handlerTimeoutMs` | `ORBYTE_HANDLER_TIMEOUT_MS` | 30000 |
 | `writeTimeoutMs` | `ORBYTE_WRITE_TIMEOUT_MS` | 30000 |
 | `shutdownTimeoutMs` | `ORBYTE_SHUTDOWN_TIMEOUT_MS` | 5000 |
 | `limits.maxLineBytes` | `ORBYTE_MAX_LINE_BYTES` | 8192 |
@@ -50,11 +51,21 @@ the entire incoming message from its first byte. Each response write gets
 a separate deadline. Zero disables each of these timers or the per-connection
 request cap. Shutdown closes idle clients immediately and allows active
 clients up to the shutdown timeout. Zero gives them no grace period.
-Timers accept up to 2147483647 milliseconds. Handler execution has no automatic deadline.
+Timers accept up to 2147483647 milliseconds.
+
+The handler timer starts after parsing and covers middleware and application
+handlers together. Expiry aborts `req.signal`, discards pending replies and
+returns 503 with connection close. Passing zero disables this timer. Socket
+closure during dispatch still signals cancellation. Forward the signal to
+asynchronous operations. For example, pass `{ signal: req.signal }` to
+`fetch`. Work that ignores cancellation may continue. JavaScript timers
+cannot interrupt synchronous work blocking the event loop.
 
 ## Other options
 
 - `logger` defaults to `console`. Supply an object with `info` and `error`
-  functions for transport events. [Request logging](middleware.md) is separate.
+  functions for transport events. Orbyte ignores exceptions and rejected
+  promises from these functions. Use a nonblocking sink and monitor it
+  separately. [Request logging](middleware.md) is separate.
 - `tls` enables [HTTPS](https.md). Omit the option for plain HTTP.
   Certificate paths and handshake settings are supplied explicitly.

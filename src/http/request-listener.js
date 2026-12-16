@@ -1,3 +1,4 @@
+import { log } from "../transport/log.js";
 import { listenTcp } from "../transport/tcp-server.js";
 import { RequestParser, RequestParseError } from "./parser/request-parser.js";
 
@@ -38,7 +39,7 @@ export async function listenRequests({ onRequest, limits, logger = console, ...t
         }
       } catch (error) {
         if (!(error instanceof RequestParseError)) throw error;
-        logger.error("[Orbyte] Invalid request", error.code);
+        log(logger, "error", "[Orbyte] Invalid request", error.code);
         socket.destroy();
       }
     },

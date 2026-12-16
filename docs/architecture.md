@@ -79,7 +79,9 @@ Each response write has a 30 second deadline (`writeTimeoutMs`, environment
 variable `ORBYTE_WRITE_TIMEOUT_MS`). Zero disables it. The clock restarts for
 each file chunk, so a progressing download can take longer. A stalled write
 closes the socket and releases the file without sending a second status.
-Handlers and disk reads have no execution deadline.
+The separate `handlerTimeoutMs` deadline covers request dispatch and
+defaults to 30 seconds. Expiry signals cancellation and closes with 503.
+Individual disk reads during response streaming have no separate deadline.
 
 Set `maxRequestsPerConnection` or `ORBYTE_MAX_REQUESTS_PER_CONNECTION` to a
 positive integer to rotate keep-alive connections. Zero allows unlimited
@@ -335,10 +337,12 @@ Request failures use `StaticPathError` with code `INVALID_PATH`, `PATH_TOO_DEEP`
 `PATH_FORBIDDEN`, `NOT_FOUND` or `FILESYSTEM_ERROR`. Configuration failures
 occur when creating the resolver and should stop static server setup.
 
-Keep the root and its ancestors protected from untrusted writes. Validation
-and a later file open are separate operations. A concurrent replacement
-can invalidate the result, so the resolver alone cannot isolate a writable
-upload area. Do not cache resolved paths as authorization to read files.
+The static handler inventories regular files during trusted initialization.
+After opening a path it compares the handle's device, file identifier,
+creation, change and modification timestamps and size with the inventory.
+Only that checked handle can supply a response. A mismatch results in 404.
+Keep the root and ancestors protected from untrusted writes. Metadata checks
+cannot prevent in-place changes to bytes during an active stream.
 
 ## HTTP server
 

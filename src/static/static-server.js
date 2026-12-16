@@ -1,17 +1,19 @@
 import { constants as fsFlags } from "node:fs";
 import { open } from "node:fs/promises";
-import { createPathResolver, StaticPathError } from "../security/path-validator.js";
+import { createAssetCheck, createPathResolver, StaticPathError } from "../security/path-validator.js";
 import { mimeType } from "./mime-types.js";
 
-async function sendAsset(path, limit, reply) {
-  const file = await open(path, fsFlags.O_RDONLY | (fsFlags.O_NOFOLLOW ?? 0));
+async function sendAsset(path, matchesAsset, reply) {
+  const flags = fsFlags.O_RDONLY | (fsFlags.O_NOFOLLOW ?? 0) | (fsFlags.O_NONBLOCK ?? 0);
+  const file = await open(path, flags);
   let transferred = false;
   try {
-    const info = await file.stat();
-    if (!info.isFile() || info.nlink !== 1 || info.size > limit) {
+    // Validate the handle that will be streamed, even if the path changed during open.
+    const info = await file.stat({ bigint: true });
+    if (!matchesAsset(path, info)) {
       return reply.empty({ status: 404 });
     }
-    reply.file(file, info.size, {
+    reply.file(file, Number(info.size), {
       "Content-Type": mimeType(path),
       "X-Content-Type-Options": "nosniff",
     });
@@ -27,6 +29,8 @@ export async function createStaticHandler(root, { maxFileBytes = 8 * 1024 * 1024
     throw new RangeError("Invalid maxFileBytes");
   }
   const resolvePath = await createPathResolver(root);
+  const base = await resolvePath("/");
+  const matchesAsset = await createAssetCheck(base.path, maxFileBytes);
 
   return async function serveStatic(request, reply) {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -38,7 +42,7 @@ export async function createStaticHandler(root, { maxFileBytes = 8 * 1024 * 1024
       const path = request.path.endsWith("/") ? request.path + "index.html" : request.path;
       const entry = await resolvePath(path);
       if (entry.kind !== "file") return reply.empty({ status: 404 });
-      await sendAsset(entry.path, maxFileBytes, reply);
+      await sendAsset(entry.path, matchesAsset, reply);
     } catch (error) {
       if (error instanceof StaticPathError && error.code !== "FILESYSTEM_ERROR") {
         return reply.empty({ status: error.code === "INVALID_PATH" ? 400 : 404 });

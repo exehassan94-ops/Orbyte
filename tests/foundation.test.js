@@ -11,9 +11,26 @@ test("the package and website share Orbyte's MIT license", async () => {
   assert.equal(lock.packages[""].license, manifest.license);
   const license = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
   const site = new URL("../playground/public/", import.meta.url);
-  const html = await readFile(new URL("index.html", site), "utf8");
-  assert.match(html, /<footer\b[^>]*>[\s\S]*href="LICENSE\.txt">MIT License<\/a>[\s\S]*<\/footer>/);
   assert.equal(await readFile(new URL("LICENSE.txt", site), "utf8"), license);
+});
+
+test("the separate React website uses reviewed MIT packages", async () => {
+  const site = new URL("../playground/package-lock.json", import.meta.url);
+  const { packages } = JSON.parse(await readFile(site, "utf8"));
+  const reviewed = [
+    ["node_modules/esbuild-wasm", "0.28.2", "MIT",
+      "sha512-GccVwhv3mmOUVQHCQm2Ox/rby8n/EqUwvZxE6Pjfikrq/lWw9g9WX/u9EykWnpot3Ko6j426DgQdea2xWKIAQA=="],
+    ["node_modules/react", "19.3.1", "MIT",
+      "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="],
+    ["node_modules/react-dom", "19.3.1", "MIT",
+      "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="],
+    ["node_modules/scheduler", "0.28.0", "MIT",
+      "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
+  ];
+  const dependencies = Object.entries(packages)
+    .filter(([path]) => path !== "")
+    .map(([path, entry]) => [path, entry.version, entry.license, entry.integrity]);
+  assert.deepEqual(dependencies, reviewed, "Review website licenses and update notices");
 });
 
 test("new and updated dependencies require a license and notice review", () => {

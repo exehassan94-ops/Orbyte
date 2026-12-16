@@ -1,3 +1,5 @@
+import { log } from "../transport/log.js";
+import { HandlerTimeout, runHandler } from "./handler-deadline.js";
 import { listenTcp } from "../transport/tcp-server.js";
 import { readRequests } from "./request-listener.js";
 import { RequestParseError } from "./parser/request-parser.js";
@@ -22,7 +24,9 @@ function errorStatus(code) {
 }
 
 
-async function respond(handler, request) {
+async function respond(handler, request, socket, timeoutMs) {
+  const controller = new AbortController();
+  request.signal = controller.signal;
   addRequestHelpers(request);
   const { method, close } = request;
   let response;
@@ -46,6 +50,7 @@ async function respond(handler, request) {
   }
 
   function prepare(format, args, options = {}) {
+    controller.signal.throwIfAborted();
     if (response) throw new Error("Only one response is allowed");
     const settings = { ...options, method };
     settings.headers = mergeHeaders(settings.headers);
@@ -99,13 +104,14 @@ async function respond(handler, request) {
     binary: (bytes, type, options) => prepare(binary, [bytes, type], options),
     empty: (options) => prepare(empty, [], options),
     file(file, length, headers) {
+      controller.signal.throwIfAborted();
       if (response) throw new Error("Only one response is allowed");
       const wire = serializeHead({ method, length, headers: mergeHeaders(headers), close });
       response = { wire, close, file, length: method === "HEAD" ? 0 : length };
     },
   };
   try {
-    await handler(request, reply);
+    await runHandler(handler, request, reply, socket, controller, timeoutMs);
     if (!response) throw new Error("Missing response");
     return response;
   } catch (error) {
@@ -136,7 +142,7 @@ function write(socket, wire, timeoutMs) {
 export async function listenHttp(options = {}) {
   const {
     onRequest, limits, logger = console, idleTimeoutMs, requestTimeoutMs,
-    writeTimeoutMs, maxRequestsPerConnection, ...transport
+    handlerTimeoutMs, writeTimeoutMs, maxRequestsPerConnection, ...transport
   } = resolveConfig(options);
   if (typeof onRequest !== "function") throw new TypeError("A request handler is required");
   const lifecycle = createLifecycle({ idleTimeoutMs, requestTimeoutMs });
@@ -153,10 +159,12 @@ export async function listenHttp(options = {}) {
           if (++served === maxRequestsPerConnection) request.close = true;
           let response;
           try {
-            response = await respond(onRequest, request);
-          } catch {
-            logger.error("[Orbyte] Request handler failed");
-            response = { wire: empty({ status: 500, close: true }), close: true };
+            response = await respond(onRequest, request, socket, handlerTimeoutMs);
+          } catch (error) {
+            if (socket.destroyed) return;
+            const timedOut = error instanceof HandlerTimeout;
+            log(logger, "error", timedOut ? "[Orbyte] Handler timed out" : "[Orbyte] Request handler failed");
+            response = { wire: empty({ status: timedOut ? 503 : 500, close: true }), close: true };
           }
           try {
             if (socket.destroyed) return;

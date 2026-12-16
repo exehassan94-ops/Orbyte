@@ -16,7 +16,8 @@ and open port 8081 instead.
 
 ## Verify your checkout
 
-Run `npm test`. The suite uses loopback sockets and temporary files. HTTPS
+Run `npm --prefix playground ci` once for the React website integration test.
+Then run `npm test`. The suite uses loopback sockets and temporary files. HTTPS
 tests require OpenSSL with `req -addext` support on PATH or the copy bundled
 with Git for Windows. The curl checks skip when curl is unavailable.
 In PowerShell, use `npm.cmd test` if script execution is restricted.

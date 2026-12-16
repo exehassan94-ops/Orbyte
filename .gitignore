@@ -1,4 +1,6 @@
 node_modules/
+playground/.build/
+playground/dist/
 coverage/
 .nyc_output/
 *.log

@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 360" fill="none">
+  <style>
+    .packet { stroke:#b6f500; stroke-width:2; stroke-dasharray:20 920; animation:send 6s linear infinite }
+    .back { animation-direction:reverse; animation-delay:-3s }
+    .late { animation-delay:-1.7s }
+    .top { animation:hover 5s ease-in-out infinite }
+    .middle { animation:hover 5s ease-in-out infinite; animation-delay:-.35s }
+    .light { animation:blink 3.5s steps(1) infinite }
+    @keyframes send { from {stroke-dashoffset:0} to {stroke-dashoffset:-940} }
+    @keyframes hover { 50% {transform:translateY(-8px)} }
+    @keyframes blink { 12%,68% {opacity:.3} 20%,74% {opacity:1} }
+    @media (prefers-reduced-motion:reduce) { * { animation:none!important } }
+  </style>
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="12" r="1" fill="#434841"/>
+    </pattern>
+    <path id="cross" d="M-4 0H4M0 -4V4" stroke="#656b60"/>
+    <path id="a" d="M8 108H200L272 180H464L524 120H620L710 165"/>
+    <path id="b" d="M128 252H308L356 204H548L584 168H632L716 210"/>
+    <path id="c" d="M368 60H488L524 96H640L712 132"/>
+    <path id="d" d="M416 300H512L584 228H644L732 272"/>
+    <path id="node" d="M-4 -4H4V4H-4Z" fill="#101211" stroke="#89937d" stroke-width="1.4"/>
+    <g id="board">
+      <g stroke="#393f37" stroke-width="1.2" stroke-linejoin="round">
+        <use href="#a"/><use href="#b"/><use href="#c"/><use href="#d"/>
+        <path d="M0 204H176L224 252M320 36H392L440 84H452L512 144H608L704 192M164 324H304L400 228H476M560 324L632 252H656L736 292M272 108H392L440 156H464M584 36H608L668 96H716" opacity=".55"/>
+      </g>
+      <use href="#a" class="packet"/><use href="#b" class="packet back"/>
+      <use href="#c" class="packet late"/><use href="#d" class="packet back late"/>
+      <use href="#node" x="368" y="60"/><use href="#node" x="416" y="300"/>
+      <use href="#node" x="308" y="252"/><use href="#node" x="548" y="204"/>
+      <use href="#node" x="464" y="180"/><use href="#node" x="620" y="120"/>
+      <use href="#cross" x="248" y="60"/><use href="#cross" x="488" y="252"/>
+      <use href="#cross" x="608" y="300"/><use href="#cross" x="128" y="180"/>
+      <use href="#cross" x="680" y="36"/>
+      <path fill="#b6f500" d="M269 177h6v6h-6zM581 165h6v6h-6zM605 33h6v6h-6zM581 225h6v6h-6z"/>
+    </g>
+    <g id="vent" stroke-linecap="round">
+      <path d="M1 1v15" stroke="#5a605a" stroke-width="3.4"/>
+      <path d="M0 0v15" stroke="#090b0a" stroke-width="3.5"/>
+    </g>
+    <g id="vents">
+      <use href="#vent" x="0"/>
+      <use href="#vent" x="6"/>
+      <use href="#vent" x="12"/>
+      <use href="#vent" x="18"/>
+      <use href="#vent" x="24"/>
+      <use href="#vent" x="30"/>
+      <use href="#vent" x="36"/>
+      <use href="#vent" x="42"/>
+      <use href="#vent" x="48"/>
+      <use href="#vent" x="54"/>
+      <use href="#vent" x="60"/>
+      <use href="#vent" x="66"/>
+      <use href="#vent" x="72"/>
+      <use href="#vent" x="78"/>
+    </g>
+    <g id="bolt">
+      <circle r="3" fill="#0c0e0c" stroke="#686e66" stroke-width=".7"/>
+      <path d="M-1 1 1-1" stroke="#858b80"/>
+    </g>
+    <!-- A single rack unit. The front and side use opposite cabinet projections. -->
+    <g id="unit" stroke-linejoin="round">
+      <path d="M-142 70V111L-134 120L-8 183H8L134 120L142 111V70Z" fill="#070907" stroke="#080a09" stroke-width="3"/>
+      <path d="M-142 70V108L-134 117L-8 180H8L134 117L142 108V70Z" fill="#252925" stroke="#676d64"/>
+      <path d="M8 139 134 76 142 70V108L134 117 8 180Z" fill="#181b19"/>
+      <path d="M-142 70V108L-134 117V78M-8 139V180H8V139" fill="#343934"/>
+      <path d="M-134 80V116L-8 179V142" stroke="#4e534d"/>
+      <path d="M8 143V179L134 116V80" stroke="#363b35"/>
+      <path d="M-142 70 -134 63 -8 0H8L134 63 142 70 134 78 8 141H-8L-134 78Z" fill="#383d38" stroke="#92988f" stroke-width="1.2"/>
+      <path d="M-142 70 -134 78 -8 141H8L134 78 142 70" stroke="#bdc1b8" stroke-width="1.4"/>
+      <path d="M-131 70 -5 7H5L131 70 5 133H-5Z" fill="#252925" stroke="#171b17"/>
+      <path d="M-126 70 -4 9H4L126 70 4 131H-4Z" stroke="#555b53" stroke-width=".8"/>
+      <g transform="matrix(1 .5 0 1 -134 78)">
+        <rect x="7" y="7" width="112" height="25" rx="3" fill="#111411" stroke="#484d47"/>
+        <rect x="11" y="11" width="56" height="17" rx="2" fill="#1f241f" stroke="#060806"/>
+        <path d="M16 19.5H61" stroke="#070807" stroke-width="7"/>
+        <path d="M17 19.5H55" stroke="#b6f500" stroke-width="3"/>
+        <path d="M77 14v11m4-11v11m4-11v11m4-11v11m4-11v11" stroke="#474d46" stroke-width="1.6"/>
+        <circle cx="103" cy="19" r="2.7" fill="#b6f500"/>
+        <circle class="light" cx="112" cy="19" r="2.7" fill="#b6f500"/>
+      </g>
+      <g transform="matrix(1 -.5 0 1 8 141)">
+        <use href="#bolt" x="10" y="19"/>
+        <use href="#vents" x="24" y="11"/>
+        <use href="#bolt" x="116" y="19"/>
+      </g>
+      <path d="M-131 121 -7 183H7L131 121" stroke="#080a08" stroke-width="5"/>
+      <path d="M-122 117 -6 175H6L122 117" stroke="#a9e434" stroke-width="1.4"/>
+    </g>
+  </defs>
+  <path fill="url(#dots)" opacity=".52" d="M0 48H1600V310H0Z"/>
+  <path fill="url(#dots)" opacity=".2" d="M0 0H1600V48H0ZM0 310H1600V360H0Z"/>
+  <use href="#board" transform="translate(0 63) scale(1 .65)"/>
+  <use href="#board" transform="translate(1600 63) scale(-1 .65)"/>
+  <g transform="translate(800 27)">
+    <path d="M-174 225 0 138 174 225 0 312Z" fill="#0b0d0b" stroke="#394033"/>
+    <path d="M-158 225 0 146 158 225 0 304Z" stroke="#59614f"/>
+    <path d="M-171 225 -150 235M-20 302 0 312 20 302M171 225 150 235" stroke="#b6f500" stroke-width="2"/>
+    <use href="#unit" y="108"/>
+    <g class="middle"><use href="#unit" y="54"/></g>
+    <g class="top">
+      <use href="#unit"/>
+      <g transform="matrix(1.18 .59 -1.18 .59 -26 17)">
+        <path fill="#DADDD5" d="M20 16 35 1H53L63 11H39L30 20V47L39 56H61L51 67H35L20 52Z"/>
+  <path fill="#B6F500" fill-rule="evenodd" d="M56 1H80L93 14V25L86 32L93 39V53L80 67H54L65 56H77L84 49V43L80 39H72V54H64V14H72V26H80L84 22V17L77 11H66Z"/>
+  <path stroke="#B6F500" fill="none" stroke-width="2.6" d="M15 23H9L6 26V47L9 50H15M97 23H103L106 26V47L103 50H97"/>
+  <path fill="#DADDD5" d="M36 22H58L60 24V27L58 29H36L35 28V23ZM36 31H58L60 33V36L58 38H36L35 37V32ZM36 40H58L60 42V45L58 47H36L35 46V41Z"/>
+  <path stroke="#101211" stroke-width="2.7" stroke-linecap="round" d="M52 25.5h.1m4 0h.1M52 34.5h.1m4 0h.1M52 43.5h.1m4 0h.1"/>
+      </g>
+      <path d="M-100 68 -80 58M-96 70 -76 60M-92 72 -72 62M100 72 80 82M96 70 76 80M92 68 72 78" stroke="#0e100f" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

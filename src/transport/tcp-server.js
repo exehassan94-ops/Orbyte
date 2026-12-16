@@ -1,3 +1,4 @@
+import { log } from "./log.js";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { createTlsServer } from "../security/tls-server.js";
@@ -33,13 +34,13 @@ export async function listenTcp({
   function handleConnection(socket) {
     const peer = `${socket.remoteAddress}:${socket.remotePort}`;
     socket.on("error", () => {
-      logger.error("[Orbyte] Client error", peer);
+      log(logger, "error", "[Orbyte] Client error", peer);
       socket.destroy();
     });
     socket.once("close", () => {
-      logger.info("[Orbyte] Disconnected", peer);
+      log(logger, "info", "[Orbyte] Disconnected", peer);
     });
-    logger.info("[Orbyte] Connected", peer);
+    log(logger, "info", "[Orbyte] Connected", peer);
     try {
       Promise.resolve(onConnection(socket)).catch((error) => socket.destroy(error));
     } catch (error) {
@@ -57,9 +58,9 @@ export async function listenTcp({
   server.maxConnections = maxConnections;
   server.listen({ host, port });
   await once(server, "listening");
-  server.on("error", () => logger.error("[Orbyte] Server error"));
+  server.on("error", () => log(logger, "error", "[Orbyte] Server error"));
   const address = server.address();
-  logger.info(`[Orbyte] Listening on ${address.address}:${address.port}`);
+  log(logger, "info", `[Orbyte] Listening on ${address.address}:${address.port}`);
 
   let shutdown;
   return {
