@@ -48,8 +48,14 @@ test("the project explicitly uses ES modules and runs on Node.js 22+", () => {
   assert.ok(Number(process.versions.node.split(".")[0]) >= 22);
 });
 
-test("the package remains private during development", () => {
-  assert.equal(manifest.private, true);
+test("only the versioned Orbyte engine is publishable", async () => {
+  assert.equal(manifest.name, "orbyte-server");
+  assert.equal(manifest.private ?? false, false);
+  assert.notEqual(manifest.version, "0.0.0");
+  assert.equal(manifest.version, lock.packages[""].version);
+  assert.deepEqual(manifest.files, ["src/**/*.js"]);
+  const site = new URL("../playground/package.json", import.meta.url);
+  assert.equal(JSON.parse(await readFile(site, "utf8")).private, true);
 });
 
 test("the engine has no external runtime dependencies", () => {

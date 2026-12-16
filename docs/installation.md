@@ -1,7 +1,16 @@
 # Installation
 
-Use a local checkout of Orbyte and Node.js 22 or newer with npm. Open a
-terminal in the directory containing `package.json` and `src/`. The engine
+Use Node.js 22 or newer with npm. In your project directory, run
+
+```sh
+npm install orbyte-server@0.1.0
+```
+
+Then [create a JSON endpoint](getting-started.md) in an ES module.
+
+## Run from a repository checkout
+
+Open a terminal in the directory containing `package.json` and `src/`. The engine
 has no external dependencies. You can run it directly without installing packages.
 
 ```sh
@@ -23,7 +32,6 @@ with Git for Windows. The curl checks skip when curl is unavailable.
 In PowerShell, use `npm.cmd test` if script execution is restricted.
 
 The name `orbyte-server` resolves through this repository's package exports.
-Keep tutorial files inside the checkout. There is no published npm installation
-step yet.
+Keep tutorial files inside the checkout when using this approach.
 
 Next, [create a JSON endpoint](getting-started.md).

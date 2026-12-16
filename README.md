@@ -6,7 +6,7 @@
 **[Visit the live Orbyte website](https://orbyte-qs8g.onrender.com/)** · Hosted on Orbyte itself. The first visit after inactivity may take about a minute.
 
 **Project name:** Orbyte  
-**Proposed npm package:** `orbyte-server`  
+**npm package:** [orbyte-server](https://www.npmjs.com/package/orbyte-server)
 **Language:** JavaScript (ES Modules)  
 **Runtime:** Node.js 22+  
 **Core networking:** Node.js `net` and `tls` modules  
@@ -22,10 +22,29 @@ and permission notices in all copies or substantial portions of the software.
 Preserve any required third-party notices when redistributing their material.
 See [dependency review](CONTRIBUTING.md#dependency-license-review).
 
+## Install the 0.1.0 preview
+
+Use Node.js 22 or newer. The API may change during 0.x development.
+
+```sh
+npm install orbyte-server@0.1.0
+```
+
+Save this as `hello.mjs` and run `node hello.mjs`. Open
+[localhost on port 8080](http://127.0.0.1:8080/) to see the response.
+
+```js
+import { createServer } from "orbyte-server";
+
+const app = createServer();
+app.get("/", (_, res) => res.text("Hello from Orbyte"));
+await app.listen(8080);
+```
+
 ## Developer guides
 
 Orbyte is open source on [GitHub](https://github.com/exehassan94-ops/Orbyte).
-Clone the repository to get started. The npm package is unpublished.
+Clone the repository to run the examples and tests.
 If you're reading this from a package archive, open the
 [online guides](https://github.com/exehassan94-ops/Orbyte/tree/main/docs)
 and [release notes](https://github.com/exehassan94-ops/Orbyte/blob/main/CHANGELOG.md)
@@ -52,8 +71,7 @@ the static handler after deploying changes.
 
 Phase 12 adds [release checks](docs/release.md) for large uploads, package
 contents and installation in an isolated consumer project. Run `npm test`
-and `npm run test:package` from the checkout. The npm package remains marked
-private at `0.0.0` pending release approval.
+and `npm run test:package` from the checkout.
 
 Phase 10 reduces parser allocations, bounds stalled response writes and adds
 an optional keep-alive request cap. Run `npm run benchmark` to compare Orbyte
@@ -111,7 +129,7 @@ a port number to the startup command to use a different port.
 
 ### Creating a routed server
 
-The private package supports self-imports from ES modules inside this repository.
+The package supports self-imports from ES modules inside this repository.
 Run this example from a root-level `.mjs` file with Node.js 22+.
 
 ```js
@@ -127,7 +145,7 @@ process.once("SIGINT", () => app.close());
 ```
 
 Run `node --test tests/unit/router.test.js tests/integration/routing.test.js`
-to check matching and dispatch over TCP. The package is unpublished.
+to check matching and dispatch over TCP.
 
 ### Static files example
 

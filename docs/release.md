@@ -2,9 +2,9 @@
 
 The [repository](https://github.com/exehassan94-ops/Orbyte) is public.
 The [website](https://orbyte-qs8g.onrender.com/) runs on Orbyte on Render's
-Free plan. Deployments are manual. The unpublished npm package is at
-`0.0.0`. This version identifies the development
-checkout. Leave `private: true` in place until the owner authorizes a release.
+Free plan. Deployments are manual. The first npm preview is
+`orbyte-server@0.1.0`. Only the root package is intended for npm.
+Keep the React playground private.
 
 ## Phase 12 results
 
@@ -66,13 +66,14 @@ an explicitly approved stable API. From then on, increment major for breaking
 changes, minor for compatible features and patch for compatible fixes.
 Keep the manifest and lockfile versions aligned.
 
-## Outstanding release decisions
+## Registry checks
 
-- Recheck `npm view orbyte-server name version --registry=https://registry.npmjs.org`.
-  The public registry returned 404 on 2026-12-16. This does not establish
-  ownership or guarantee that npm will accept the name.
-- Review the [draft release notes](../CHANGELOG.md). The proposed first
-  preview is `0.1.0`, subject to owner approval. Keep `0.0.0` until then.
+On 2026-12-16, npm listed `orbyte-server@0.1.0` as `latest`. The published
+checksum matched the tested archive. A fresh install from the public registry
+served the expected HTTP 200 response.
+
+- Check `npm view orbyte-server version dist-tags --registry=https://registry.npmjs.org`.
+- Review the [release notes](../CHANGELOG.md) for the target version.
 - Push the reviewed documentation before release so the online links resolve.
   After any version change, repeat the checks against the exact candidate.
   Publishing requires separate, explicit approval.

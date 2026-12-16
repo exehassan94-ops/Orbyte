@@ -1,6 +1,6 @@
 # Orbyte release notes
 
-## Unreleased
+## 0.1.0
 
 This is the first preview of `orbyte-server`. It requires Node.js 22 or newer
 and uses ES modules. The public API may change during 0.x development.
