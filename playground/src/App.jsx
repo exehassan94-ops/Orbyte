@@ -82,7 +82,14 @@ function Roadmap() {
   return (
     <section className="band" id="roadmap">
       <div className="wrap two">
-        <div><span className="label">05 / Roadmap</span><h2>Engine status.</h2><p>All twelve core development phases are implemented. Orbyte is still in development at version 0.0.0.</p></div>
+        <div>
+          <span className="label">05 / Roadmap</span>
+          <h2>Engine status.</h2>
+          <p>All twelve core phases are complete. Try the source on GitHub while we prepare the first npm release.</p>
+          <a className="text-link" href="https://github.com/exehassan94-ops/Orbyte/issues">
+            Report an issue <Icon name="out" />
+          </a>
+        </div>
         <div>
           <details>
             <summary className="milestone"><span>01–04</span>TCP and HTTP/1.1 engine<small>Built</small></summary>
@@ -107,17 +114,45 @@ function Roadmap() {
   );
 }
 
+// Public contact details appear in both the generated HTML and the browser bundle.
+const developer = {
+  name: "A. Obaid",
+  email: "exehassan62@gmail.com",
+  phone: "+91 922 526 7596",
+};
+
 function Footer() {
   return (
     <footer>
       <div className="wrap">
         <div className="foot">
-          <div><Brand /><p>Independent HTTP/1.1 server for Node.js.</p></div>
-          <div><strong>Project</strong><a href="#documentation">Documentation</a><a href="#examples">Examples</a><a href="https://github.com/exehassan94-ops/Orbyte">GitHub <Icon name="out" /></a></div>
-          {/* Replace sample contact details before launch. */}
-          <div><strong>Developer. </strong><span>A. Obaid</span><span>exehassan62@gmail.com</span><span>+91 922 526 7596</span></div>
+          <div className="signature">
+            <Brand />
+            <p>An open-source HTTP/1.1 server built on TCP with JavaScript and Node.js.</p>
+            <a className="repo-link" href="https://github.com/exehassan94-ops/Orbyte">
+              <Icon name="github" /> View on GitHub <Icon name="out" />
+            </a>
+          </div>
+          <div>
+            <strong>Explore</strong>
+            <a href="#architecture">Architecture</a>
+            <a href="#documentation">Documentation</a>
+            <a href="#examples">Examples</a>
+            <a href="#roadmap">Roadmap</a>
+          </div>
+          <address>
+            <strong>Developer</strong>
+            <span>{developer.name}</span>
+            <a href={`mailto:${developer.email}`}>{developer.email}</a>
+            <a href={`tel:${developer.phone.replaceAll(" ", "")}`}>{developer.phone}</a>
+          </address>
+          <a className="back-top" href="#home" aria-label="Back to top"><Icon name="arrow" /></a>
         </div>
-        <div className="legal">Orbyte &copy; 2026 A. Obaid <a href="notices.txt">Third-party notices</a> <a rel="license" href="LICENSE.txt">MIT License</a></div>
+        <div className="legal">
+          <span>&copy; 2026 {developer.name}</span>
+          <a href="notices.txt">Third-party notices</a>
+          <a rel="license" href="LICENSE.txt">MIT License</a>
+        </div>
       </div>
     </footer>
   );

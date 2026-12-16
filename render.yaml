@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: orbyte
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: npm --prefix playground ci --include=dev --ignore-scripts --no-audit --no-fund && npm --prefix playground run build
+    startCommand: node playground/server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

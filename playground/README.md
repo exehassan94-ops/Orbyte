@@ -13,7 +13,7 @@ Use Ctrl+C to stop the server. Restart after editing files because Orbyte
 checks static assets against its startup inventory. The quick-start examples
 use port 8080 independently.
 
-The website has its own package and lockfile. Startup runs `build.js` to
+The website has its own package and lockfile. Local startup runs `build.js` to
 pre-render the React components in `src/` and bundle the client for hydration.
 Orbyte serves only `dist/`. Run `npm --prefix playground run build` for a
 standalone build. Edit the components, CSS and SVG sources, never the output.
@@ -23,9 +23,32 @@ stacked layout on smaller screens. The cursor ring and trailing dots are
 enabled for mouse input with fine pointer and hover support. Reduced motion
 disables the cursor effect and server animation.
 
-Replace the clearly labeled sample contact details in `src/App.jsx`
-before public deployment. Run `node --test tests/integration/playground.test.js`
-to check the website through Orbyte's HTTP engine.
+Edit the `developer` object in [App.jsx](src/App.jsx) to change the public
+name, email or phone number. These details appear in the public repository,
+generated HTML and JavaScript bundle. Run
+`node --test tests/integration/playground.test.js` to check the contact links,
+navigation and assets through Orbyte's HTTP engine.
+
+## Render free web service
+
+The repository's [Render Blueprint](../render.yaml) defines one Free Node
+web service. Use the repository root as the working directory so the
+website can import Orbyte's engine from `src/`. The build installs the
+locked website dependencies, including the build tool, and generates
+`playground/dist/`. No database, disk or custom domain is required.
+
+Render sets `RENDER=true` and supplies `PORT`. On Render, the start command
+serves prebuilt assets on `0.0.0.0` using Orbyte. Locally it keeps the
+loopback address and optional command-line port. The health check requests
+`/` so a missing home page fails the check. Render handles public HTTPS.
+
+Before creating a service, make sure the intended changes are on GitHub
+and review the Blueprint preview. Use a free workspace without a payment
+method and confirm the instance is **Free**. Stop if prompted for payment.
+The Blueprint disables automatic service deploys. Use the assigned
+`onrender.com` URL and check the home page, interactive examples and CSS
+after deployment. [Free services](https://render.com/docs/free) can sleep
+after 15 idle minutes and have monthly allowances.
 
 ## Dependencies and notices
 

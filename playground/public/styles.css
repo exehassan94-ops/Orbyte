@@ -31,6 +31,11 @@ header { position: sticky; top: 0; background: var(--bg); z-index: 5; border-bot
 nav { position: absolute; left: 50%; transform: translateX(-50%); gap: clamp(24px, 3.1vw, 52px); font-size: 15px }
 nav a { color: #b9beb6; position: relative }
 nav a[aria-current] { color: var(--lime) }
+nav a::after {
+  content: ""; position: absolute; inset: auto 0 -8px; height: 2px; background: var(--lime);
+  transform: scaleX(0); transition: transform .2s;
+}
+nav a[aria-current]::after { transform: scaleX(1) }
 .btn { justify-content: center; gap: 11px; padding: 0 24px; height: 53px; background: #171a18; border: 1px solid #3b403a; border-radius: 8px; font-size: 15px; font-weight: 600; white-space: nowrap }
 .btn:hover { transform: translateY(-2px); border-color: #81877a; color: #f5f7f0 }
 .btn:active { transform: translateY(0) }
@@ -62,7 +67,7 @@ h1 { font-size: clamp(46px,min(5.3vw,8.65svh),85px) }
 .primary .icon { transition: transform .25s; stroke-width: 2 }
 .primary:hover .icon { transform: translateX(4px) }
 .band,footer { border-top: 1px solid var(--line); padding: clamp(74px,8vw,130px) 0 }
-.two { display: grid; grid-template-columns: 4fr 5fr; gap: 8%; align-items: start }
+.two { display: grid; grid-template-columns: minmax(0,4fr) minmax(0,5fr); gap: 8%; align-items: start }
 .label, .milestone span, small { font: 13px/1.5 var(--mono); text-transform: uppercase; color: var(--lime); letter-spacing: .075em }
 h2 { font-size: clamp(40px,4.4vw,68px); margin: 20px 0 22px }
 h3 { font-size: 24px; letter-spacing: -.035em; margin-bottom: 12px; line-height: 1.25 }
@@ -75,7 +80,7 @@ h3 { font-size: 24px; letter-spacing: -.035em; margin-bottom: 12px; line-height:
 .steps { border-right: 1px solid var(--line); display: grid; padding: 16px }
 .steps button { display: flex; align-items: center; padding: 15px 20px; gap: 20px; border-radius: 6px; text-align: left; position: relative; font-weight: 600 }
 .steps span { font: 13px var(--mono); color: var(--muted) }
-.steps button:not(:last-child)::after { content:""; background: #555b51; height: 18px; position: absolute; left: 27px; bottom: -9px; z-index: 1 }
+.steps button:not(:last-child)::after { content:""; background: #555b51; height: 18px; position: absolute; left: 27px; top: calc(100% - 9px); z-index: 1 }
 .steps button[aria-pressed=true] { background: var(--lime); color: var(--bg) }
 .steps button[aria-pressed=true] span { color: inherit }
 .detail { padding: clamp(30px,5vw,70px); display: flex; flex-direction: column; justify-content: space-between; gap: 32px; min-width: 0 }
@@ -96,6 +101,8 @@ code { font-family: var(--mono); color: var(--text); font-size: .9em }
 .modes { display: flex; gap: 24px }
 .modes button[aria-pressed=true], pre b { color: var(--lime); font-weight: 400 }
 pre { margin: 0; padding: 24px; overflow-x: auto; line-height: 1.85; font-size: 16px }
+pre:focus-visible { outline-offset: -3px }
+.toolbar button { min-width: 44px; justify-content: center }
 pre i { font-style: normal; color: #e2e6d7 }
 .milestone { display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; border-bottom: 1px solid var(--line); align-items: center; padding: 20px 0 }
 .milestone span, div.milestone small { color: var(--muted) }
@@ -105,14 +112,22 @@ summary small::after { content: " +"; color: var(--text) }
 details[open] small::after { content: " −" }
 summary:hover { color: var(--lime) }
 .band details p { padding: 14px 0; font-size: 16px }
-footer { padding: 64px 0 30px; font-size: 15px; color: var(--muted) }
-.foot { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 40px }
-.foot > div { display: grid; align-content: start; gap: 9px }
-.foot strong, .foot .brand { margin-bottom: 7px; color: var(--text) }
+footer { padding: 64px 0 30px; font-size: 15px; color: var(--muted); background: #141715 }
+.foot { display: grid; grid-template-columns: 2fr 1fr 1.25fr 46px; gap: 40px }
+.foot > div, .foot address { display: grid; justify-items: start; align-content: start; gap: 9px; font-style: normal; min-width: 0 }
+.foot strong { font: 13px/1.6 var(--mono); color: var(--lime); text-transform: uppercase; letter-spacing: .08em; margin: 6px 0 10px }
+.foot .brand, .foot address span { color: var(--text) }
+.foot address span { font-size: 19px; font-weight: 600 }
+.foot address a { overflow-wrap: anywhere; max-width: 100% }
+.signature p { max-width: 300px; margin: 6px 0 }
+.repo-link { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text) }
+.repo-link .icon:first-child { width: 18px; height: 18px }
+.back-top { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid #454a42; border-radius: 50% }
+.back-top .icon { transform: rotate(-90deg); width: 21px; height: 21px }
+.back-top:hover { color: var(--bg); background: var(--lime); border-color: var(--lime); transform: translateY(-3px) }
 footer .icon { vertical-align: middle }
-.legal { margin-top: 54px; padding-top: 24px; border-top: 1px solid var(--line); justify-content: space-between }
-.legal { gap: 18px; flex-wrap: wrap }
-.legal a:first-child { margin-left: auto }
+.legal { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); gap: 18px; flex-wrap: wrap; font-size: 14px }
+.legal span { margin-right: auto }
 .trail { position: fixed; inset: 0; z-index: 100; pointer-events: none }
 .trail i {
   position: absolute; left: -5px; top: -5px; width: 10px; height: 10px;
@@ -151,6 +166,7 @@ footer .icon { vertical-align: middle }
   nav { display: none; top: 100%; flex-direction: column; width: 100vw; align-items: stretch; gap: 0; background: var(--bg); padding: 8px 5% 20px; border-bottom: 1px solid var(--line) }
   nav.open { display: flex }
   nav a { padding: 14px 0; font-size: 17px }
+  nav a::after { display: none }
   .hero { --rack: clamp(190px,29svh,310px); --title: 7.6vw; padding: 32px 0 40px; text-align: center }
   .machine { height: var(--rack); top: calc(32px + var(--title) * 1.04 + 5px) }
   .machine img { height: 100% }
@@ -170,8 +186,9 @@ footer .icon { vertical-align: middle }
   .fragment .primary { order: 1 }
   .two { grid-template-columns: 1fr; gap: 26px }
   .wrap { width: 88% }
-  .foot { grid-template-columns: 1fr 1fr }
-  .foot > div:first-child { grid-column: 1/-1 }
+  .foot { grid-template-columns: 2fr 3fr; position: relative }
+  .foot .signature { grid-column: 1/-1; padding-right: 58px }
+  .back-top { position: absolute; right: 0; top: 0 }
 }
 @media (max-width:640px) {
   .bar { gap: 9px; width: 91% }
@@ -196,8 +213,10 @@ footer .icon { vertical-align: middle }
   pre { font-size: 14px; padding: 14px }
   .toolbar { font-size: 12px; padding: 0 13px }
   .modes { gap: 15px }
-  .foot { gap: 32px; font-size: 14px }
-  .legal { font-size: 13px }
+  footer { padding-top: 42px }
+  .foot { gap: 28px 16px; font-size: 14px }
+  .legal { font-size: 13px; margin-top: 32px; gap: 12px 22px }
+  .legal span { flex-basis: 100% }
 }
 @media (max-width:390px) {
   .foot, .references { grid-template-columns: 1fr }

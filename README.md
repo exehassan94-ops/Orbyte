@@ -22,7 +22,8 @@ See [dependency review](CONTRIBUTING.md#dependency-license-review).
 
 ## Developer guides
 
-Orbyte is currently private and unpublished. Start from this checkout.
+Orbyte is open source on [GitHub](https://github.com/exehassan94-ops/Orbyte).
+Clone the repository to get started. The npm package is unpublished.
 
 | Goal | Guides |
 | --- | --- |
@@ -45,8 +46,8 @@ the static handler after deploying changes.
 
 Phase 12 adds [release checks](docs/release.md) for large uploads, package
 contents and installation in an isolated consumer project. Run `npm test`
-and `npm run test:package` from the checkout. Orbyte remains private at
-`0.0.0` pending final security review and release approval.
+and `npm run test:package` from the checkout. The npm package remains marked
+private at `0.0.0` pending release approval.
 
 Phase 10 reduces parser allocations, bounds stalled response writes and adds
 an optional keep-alive request cap. Run `npm run benchmark` to compare Orbyte

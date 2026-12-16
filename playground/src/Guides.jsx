@@ -15,14 +15,19 @@ function Editor({ children, code }) {
   const [label, setLabel] = useState("Copy");
   const timer = useRef();
   const source = useRef();
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    setLabel("Copy");
+    return () => clearTimeout(timer.current);
+  }, [code]);
 
   async function copy() {
+    const node = source.current;
     try {
       await navigator.clipboard.writeText(code);
+      if (node.textContent !== code) return;
       setLabel("Copied");
     } catch {
-      if (!source.current) return;
+      if (!source.current || node.textContent !== code) return;
       const range = document.createRange();
       range.selectNodeContents(source.current);
       const selection = getSelection();
@@ -40,7 +45,7 @@ function Editor({ children, code }) {
         {children}
         <button data-copy="" onClick={copy}><Icon name="copy" /><span aria-live="polite">{label}</span></button>
       </div>
-      <pre><code ref={source} id={code === commands ? undefined : "source"}>{
+      <pre tabIndex={0} aria-label={code === commands ? "Terminal commands" : "JavaScript example"}><code ref={source} id={code === commands ? undefined : "source"}>{
         code.split(/("[^"]*"|\b(?:import|from|const|await)\b)/g).map((token, index) => {
           if (token.startsWith('"')) return <i key={index}>{token}</i>;
           return index % 2 ? <b key={index}>{token}</b> : token;
@@ -101,9 +106,9 @@ await app.listen(8080);`;
           <span className="label">04 / Examples</span>
           <h2>Write a route.</h2>
           <p>Save an example as <code>app.mjs</code> at the root of the checkout. Run <code>node app.mjs</code> and open the path below.</p>
-          <code id="endpoint">GET {endpoint}</code>
+          <code id="endpoint" aria-live="polite">GET {endpoint}</code>
         </div>
-        <Editor code={code} key={mode}>
+        <Editor code={code}>
           <div className="modes" role="group" aria-label="Examples">
             {examples.map(([name], index) => (
               <button key={name} aria-pressed={mode === index} onClick={() => setMode(index)}>{name}</button>

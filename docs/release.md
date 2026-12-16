@@ -1,6 +1,7 @@
 # Release checks
 
-Orbyte is private at `0.0.0`. This version identifies the development
+The [repository](https://github.com/exehassan94-ops/Orbyte) is public.
+The unpublished npm package is at `0.0.0`. This version identifies the development
 checkout. Leave `private: true` in place until the owner authorizes a release.
 
 ## Phase 12 results
