@@ -20,6 +20,11 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
   const html = await page.text();
+  const roadmap = html.match(/<section[^>]*id="roadmap"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(roadmap);
+  assert.match(roadmap, /v0\.1\.0<\/span>First public npm release<small>Published<\/small>/);
+  assert.ok(roadmap.includes('href="https://www.npmjs.com/package/orbyte-server/v/0.1.0"'));
+  assert.doesNotMatch(roadmap, /prepare the first npm release|First public npm release<small>Planned/i);
   const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)?.[1];
   assert.ok(footer);
   assert.doesNotMatch(footer, /sample details|example\.com/i);

@@ -85,7 +85,7 @@ function Roadmap() {
         <div>
           <span className="label">05 / Roadmap</span>
           <h2>Engine status.</h2>
-          <p>All twelve core phases are complete. Try the source on GitHub while we prepare the first npm release.</p>
+          <p>All twelve core phases are complete. Install Orbyte with <code>npm install orbyte-server</code>.</p>
           <a className="text-link" href="https://github.com/exehassan94-ops/Orbyte/issues">
             Report an issue <Icon name="out" />
           </a>
@@ -107,7 +107,10 @@ function Roadmap() {
             <summary className="milestone"><span>11–12</span>Documentation and release checks<small>Built</small></summary>
             <p>Read the developer guides and verify package contents and installation in an isolated project.</p>
           </details>
-          <div className="milestone"><span>Next</span>First public npm release<small>Planned</small></div>
+          <details>
+            <summary className="milestone"><span>v0.1.0</span>First public npm release<small>Published</small></summary>
+            <p>Orbyte’s first preview supports Node.js 22 and later. <a href="https://www.npmjs.com/package/orbyte-server/v/0.1.0">View v0.1.0 on npm <Icon name="out" /></a></p>
+          </details>
         </div>
       </div>
     </section>
