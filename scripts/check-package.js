@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const npm = process.env.npm_execpath;
+if (!npm) throw new Error("Run npm run test:package from the repository root");
+
+const cwd = await mkdtemp(join(tmpdir(), "orbyte-consumer-"));
+try {
+  const { stdout } = await run(process.execPath, [
+    npm, "pack", "--json", "--ignore-scripts", "--pack-destination", cwd,
+  ]);
+  const [archive] = JSON.parse(stdout);
+  assert.equal(archive.name, "orbyte-server");
+  for (const { path } of archive.files) {
+    assert.match(path, /^(?:src\/[a-z0-9/-]+\.js|package\.json|README\.md|LICENSE(?:\.md)?)$/);
+  }
+  for (const path of ["package.json", "README.md", "LICENSE", "src/index.js"]) {
+    assert.ok(archive.files.some((file) => file.path === path), "Missing " + path);
+  }
+  await writeFile(join(cwd, "package.json"), JSON.stringify({ private: true }));
+  await run(process.execPath, [
+    npm, "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "./" + archive.filename,
+  ], { cwd });
+  const installed = join(cwd, "node_modules", archive.name);
+  const manifest = JSON.parse(await readFile(join(installed, "package.json"), "utf8"));
+  assert.equal(manifest.license, "MIT");
+  assert.deepEqual(await readFile(join(installed, "LICENSE")), await readFile("LICENSE"));
+  // Resolve exports from an independent consumer, outside package self-reference.
+  await writeFile(join(cwd, "consumer.mjs"), `
+    import assert from "node:assert/strict";
+    import * as api from "orbyte-server";
+    assert.deepEqual(Object.keys(api).sort(), ["cors", "createServer", "json", "logger"]);
+    await assert.rejects(import("orbyte-server/src/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+    const app = api.createServer({ port: 0 });
+    app.use(api.logger({ write() {} }), api.cors());
+    app.post("/echo", api.json(), (req, res) => res.json(req.body));
+    const server = await app.listen();
+    try {
+      const response = await fetch("http://127.0.0.1:" + server.address.port + "/echo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ok: true }), signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true });
+    } finally {
+      await app.close();
+    }
+    assert.equal(server.activeConnections, 0);
+  `);
+  await run(process.execPath, ["consumer.mjs"], { cwd, timeout: 15000 });
+  console.log(archive.filename, archive.files.length, "files. Offline install and consumer checks passed.");
+} finally {
+  await rm(cwd, { recursive: true, force: true, maxRetries: 3 });
+}

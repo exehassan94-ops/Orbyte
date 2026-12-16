@@ -11,6 +11,15 @@
 **Primary protocol:** HTTP/1.1  
 **Project type:** Independent HTTP server and lightweight web framework
 
+## License
+
+Copyright (c) 2026 A. Obaid
+
+Orbyte is licensed under the [MIT License](LICENSE). Include the copyright
+and permission notices in all copies or substantial portions of the software.
+Preserve any required third-party notices when redistributing their material.
+See [dependency review](CONTRIBUTING.md#dependency-license-review).
+
 ## Developer guides
 
 Orbyte is currently private and unpublished. Start from this checkout.
@@ -24,6 +33,11 @@ Orbyte is currently private and unpublished. Start from this checkout.
 | Work on Orbyte | [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) |
 
 ### Current implementation
+
+Phase 12 adds [release checks](docs/release.md) for large uploads, package
+contents and installation in an isolated consumer project. Run `npm test`
+and `npm run test:package` from the checkout. Orbyte remains private at
+`0.0.0` pending final security review and release approval.
 
 Phase 10 reduces parser allocations, bounds stalled response writes and adds
 an optional keep-alive request cap. Run `npm run benchmark` to compare Orbyte
@@ -885,7 +899,7 @@ Include:
 - Developer name.
 - Developer contact email.
 - Copyright notice.
-- License information.
+- MIT License link.
 
 IMPORTANT:
 

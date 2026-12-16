@@ -18,6 +18,21 @@ architectural changes and new dependencies before introducing them.
    the pull request. Include reproduction steps for fixes. For performance
    work, report comparable before and after runs of `npm run benchmark`.
 
+## Dependency license review
+
+Before adding or upgrading a dependency, review the exact versions of direct
+and transitive packages, including development tools. Check the distributed
+license text and notices for compatibility with Orbyte's MIT distribution and
+the intended use. Apply the same review to copied code, fonts and artwork.
+Leave material with unclear or incompatible terms out until resolved.
+
+Preserve original copyright headers, licenses and required attribution.
+Include any required notices with every affected distribution, including
+the npm archive and website where applicable. Verify their contents in the
+installed package and public files. Record the version, license, review
+outcome and notice locations in the change. Only then add the reviewed
+lockfile entries to the license check in `tests/foundation.test.js`.
+
 ## Engineering conventions
 
 Use ES modules, explicit relative file extensions, two spaces, kebab-case
