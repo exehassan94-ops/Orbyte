@@ -10,5 +10,13 @@ coverage/
 *.key
 *.pem
 *.pfx
+*.p12
+*.jks
+.npmrc
+.netrc
+id_rsa
+id_ed25519
+credentials.json
+service-account*.json
 .DS_Store
 Thumbs.db

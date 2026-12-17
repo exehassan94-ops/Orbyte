@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { websiteConfig } from "../../playground/listener.js";
+import { isPublished } from "../../playground/assets.js";
 
 test("Orbyte serves the pre-rendered React website and its assets", { timeout: 45000 }, async (t) => {
   const child = spawn(process.execPath, ["server.js", "0"], {
@@ -19,6 +20,15 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const page = await fetch(base);
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
+  assert.match(page.headers.get("content-security-policy"), /connect-src 'none'/);
+  assert.equal(page.headers.get("strict-transport-security"), null);
+  assert.equal(page.headers.get("x-frame-options"), "DENY");
+  assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
+  assert.equal(page.headers.get("cross-origin-resource-policy"), "same-origin");
+  assert.match(page.headers.get("permissions-policy"), /camera=\(\)/);
+  assert.equal(page.headers.get("set-cookie"), null);
+  assert.equal((await fetch(base, { method: "DELETE" })).status, 405);
+  assert.equal((await fetch(base, { method: "POST", body: "data" })).status, 413);
   const html = await page.text();
   const roadmap = html.match(/<section[^>]*id="roadmap"[^>]*>([\s\S]*?)<\/section>/)?.[1];
   assert.ok(roadmap);
@@ -69,7 +79,14 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   }
   const missing = await fetch(base + "/server.js");
   assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("x-frame-options"), "DENY");
   await missing.text();
+});
+
+test("only explicit website outputs can be requested", () => {
+  for (const path of [null, "/.env", "/credentials.json", "/app.js.map", "/assets/../app.js", "/old.js"]) {
+    assert.ok(!isPublished(path));
+  }
 });
 
 test("Render uses PORT and prebuilt assets while local previews stay private", () => {

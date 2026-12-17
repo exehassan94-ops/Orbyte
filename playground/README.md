@@ -50,6 +50,23 @@ The Blueprint disables automatic service deploys. Use the assigned
 after deployment. [Free services](https://render.com/docs/free) can sleep
 after 15 idle minutes and have monthly allowances.
 
+## Website security
+
+The website serves only the public files listed in `assets.js`. Never put
+credentials in client code, public assets or build definitions. Contact
+details in the footer are public. The site has no accounts, cookies,
+database or write endpoints. The listener accepts zero body bytes, caps
+each connection at 100 requests and applies 10-second request and idle
+timeouts. These limits apply only to the website.
+
+Render handles HTTP redirects and TLS. The site sends a one-year HSTS policy
+on Render. Local previews use HTTP. The content security policy blocks
+outbound script connections, form submissions and framing.
+
+Run `npm audit`, `npm --prefix playground audit` and
+`npm --prefix tests/types audit` from the repository root to check all
+three lockfiles.
+
 ## Dependencies and notices
 
 React and React DOM 19.3.1 and Scheduler 0.28.0 use the MIT license.

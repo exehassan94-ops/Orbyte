@@ -1,4 +1,5 @@
 import { build } from "esbuild-wasm";
+import { copiedAssets } from "./assets.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -38,7 +39,7 @@ const client = await build({
 });
 await emit("app.js", client.outputFiles[0].contents);
 
-for (const file of ["styles.css", "assets/brand/mark.svg", "assets/server.svg", "assets/cursor.svg", "LICENSE.txt"]) {
+for (const file of copiedAssets) {
   await emit(file, await readFile(new URL("public/" + file, root)));
 }
 
