@@ -19,11 +19,11 @@ export function Hero() {
       </div>
       <div className="scatter">
         <h1 id="headline">
-          <span className="fragment start">The web <br />server,</span>{" "}
+          <span className="fragment start">Orbyte <br />server,</span>{" "}
           <span className="fragment end">built from the <br /><em>ground up.</em></span>
         </h1>
         <div className="fragment intro">
-          <p>Orbyte is an independent HTTP server implementation engineered with JavaScript and Node.js.</p>
+          <p>Orbyte is a JavaScript web framework for Node.js with its own HTTP/1.1 server built on TCP.</p>
           <a className="btn" href="#documentation"><Icon name="book" /> Read Documentation</a>
         </div>
         <div className="fragment explore">

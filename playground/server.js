@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "../src/index.js";
 import { createStaticHandler } from "../src/static/static-server.js";
 import { websiteConfig } from "./listener.js";
-import { isPublished } from "./assets.js";
+import { isPublished, redirects } from "./assets.js";
 
 // Render builds the site before startup. Local previews rebuild on each launch.
 const { buildOnStart, host, port } = websiteConfig(process.env, process.argv[2]);
@@ -26,7 +26,14 @@ app.use((req, res) => {
   if (process.env.RENDER === "true") {
     res.setHeader("Strict-Transport-Security", "max-age=31536000");
   }
+  const canonical = redirects.get(req.path);
+  if (canonical) {
+    return res.redirect(canonical + (req.rawQuery == null ? "" : "?" + req.rawQuery), 308);
+  }
   if (!isPublished(req.path)) return res.empty({ status: 404 });
+  if (req.path.endsWith(".html") || ["/LICENSE.txt", "/notices.txt"].includes(req.path)) {
+    res.setHeader("X-Robots-Tag", "noindex");
+  }
   return serve(req, res);
 });
 await app.listen();

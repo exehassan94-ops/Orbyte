@@ -50,6 +50,70 @@ The Blueprint disables automatic service deploys. Use the assigned
 after deployment. [Free services](https://render.com/docs/free) can sleep
 after 15 idle minutes and have monthly allowances.
 
+## Search and public routes
+
+The build reads the production URL from the root package's `homepage`.
+The [page list](pages.js) drives canonical links, the sitemap and the public
+allowlist. Add new guides there and register their body in [Docs.jsx](src/Docs.jsx).
+Each page needs a unique title, description and slash-terminated path.
+The homepage hydrates after rendering. The guides work without JavaScript.
+Hash links, redirects, verification files, repository documents and assets
+stay out of the sitemap. GitHub hosts the longer reference documents.
+
+Keep [Google's verification file](public/google970fbb28caf0d059.html) in
+the public assets permanently, including after verification. The build copies it
+byte for byte and generates `robots.txt` and `sitemap.xml` in `dist/`.
+The social banner is for link previews and isn't loaded as a page image.
+
+### Deployment checklist
+
+1. Run `npm --prefix playground run build` and `npm test` from the repository root.
+   Commit the source files, including the verification file. Leave generated
+   output out of Git. Push to `main` when ready and check GitHub Actions.
+2. In the [Render dashboard](https://dashboard.render.com/), open the existing
+   **orbyte** service and select **Manual Deploy → Deploy latest commit**.
+   Check the commit and wait for **Live**. Keep the current build and start
+   commands in [render.yaml](../render.yaml). See [Render deploys](https://render.com/docs/deploys).
+3. Open the [verification file](https://orbyte-qs8g.onrender.com/google970fbb28caf0d059.html)
+   in a private window. Confirm HTTP 200 without a redirect or sign-in and
+   exactly `google-site-verification: google970fbb28caf0d059.html`.
+   Check [robots.txt](https://orbyte-qs8g.onrender.com/robots.txt) and
+   [sitemap.xml](https://orbyte-qs8g.onrender.com/sitemap.xml). Open each
+   listed URL directly. Confirm HTTPS, HTTP 200 and the expected canonical link.
+4. Check the guides in Google's [Rich Results Test](https://search.google.com/test/rich-results)
+   and the homepage in the [Schema.org validator](https://validator.schema.org/).
+
+### Google Search Console checklist
+
+1. In [Search Console](https://search.google.com/search-console), select the
+   URL-prefix property `https://orbyte-qs8g.onrender.com/`. Choose **HTML file**
+   and **Verify**. A Domain property requires DNS verification. Use the
+   URL-prefix option for this file. See [ownership verification](https://support.google.com/webmasters/answer/9008080).
+2. Under **Indexing → Sitemaps**, enter `sitemap.xml` after the site prefix.
+   If the field has no prefix, use the complete sitemap URL linked above.
+   Select **Submit** and check for **Success** in the
+   [Sitemaps report](https://support.google.com/webmasters/answer/7451001).
+3. Paste the full homepage URL into **URL inspection**. Choose **Test live URL**.
+   Check that crawling and indexing are allowed and inspect the returned HTML.
+   Select **Request indexing** for new or updated content. Repeat for
+   [Documentation](https://orbyte-qs8g.onrender.com/docs/),
+   [Getting started](https://orbyte-qs8g.onrender.com/docs/getting-started/),
+   [Routing](https://orbyte-qs8g.onrender.com/docs/routing/) and
+   [Middleware](https://orbyte-qs8g.onrender.com/docs/middleware/).
+   A live test or request does not confirm indexing. Check the indexed result
+   later in [URL inspection](https://support.google.com/webmasters/answer/9012289).
+4. Review **Indexing → Pages** for submitted URLs. Inspect affected pages,
+   check Render logs for timeouts and 5xx errors, and check paths, the allowlist,
+   robots directives and canonicals for unexpected exclusions. Fix the cause,
+   redeploy, retest and use **Validate fix** where available. Intentional
+   redirects and missing URLs can remain excluded. See the
+   [Page indexing report](https://support.google.com/webmasters/answer/7440203).
+5. Under **Experience → Core Web Vitals**, compare mobile and desktop LCP,
+   INP and CLS when [field data](https://support.google.com/webmasters/answer/9205520)
+   becomes available. Use [PageSpeed Insights](https://pagespeed.web.dev/)
+   for lab diagnostics. Under **Performance → Search results**, compare
+   impressions, clicks, click-through rate and position by page and query.
+
 ## Website security
 
 The website serves only the public files listed in `assets.js`. Never put

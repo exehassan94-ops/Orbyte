@@ -68,15 +68,17 @@ export function Documentation() {
         <div className="two guide">
           <div>
             <h3>02 &nbsp; Run the Hello example</h3>
-            <p>Save the <a href="#examples">Hello example</a> as <code>app.mjs</code> and run <code>node app.mjs</code>. Open <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a> to see “Hello from Orbyte!”. Press Ctrl+C to stop the server.</p>
+            <p>Save the <a href="#examples">Hello example</a> as <code>app.mjs</code> and run <code>node app.mjs</code>. Open <code>http://127.0.0.1:8080/</code> to see “Hello from Orbyte!”. Press Ctrl+C to stop the server.</p>
           </div>
           <div className="references">
+            <a href="/docs/">All guides <Icon name="arrow" /></a>
+            <a href="/docs/getting-started/">Getting started <Icon name="arrow" /></a>
             <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/installation.md">Installation <Icon name="out" /></a>
             <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md">API reference <Icon name="out" /></a>
             <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/configuration.md">Configuration <Icon name="out" /></a>
             <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/https.md">HTTPS <Icon name="out" /></a>
-            <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md">Routing <Icon name="out" /></a>
-            <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/middleware.md">Middleware <Icon name="out" /></a>
+            <a href="/docs/routing/">Routing <Icon name="arrow" /></a>
+            <a href="/docs/middleware/">Middleware <Icon name="arrow" /></a>
           </div>
         </div>
       </div>

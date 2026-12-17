@@ -1,6 +1,8 @@
-import { renderToString } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
+import { Docs } from "./Docs.jsx";
 import { App } from "./App.jsx";
 
-export function render() {
-  return renderToString(<App />);
+export function render(page, trail) {
+  return page.path === "/" ? renderToString(<App />) :
+    renderToStaticMarkup(<Docs page={page} trail={trail} />);
 }

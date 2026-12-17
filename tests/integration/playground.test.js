@@ -5,6 +5,97 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { websiteConfig } from "../../playground/listener.js";
 import { isPublished } from "../../playground/assets.js";
+import { pages } from "../../playground/pages.js";
+
+async function checkSearchPages(base) {
+  const origin = "https://orbyte-qs8g.onrender.com";
+  const get = async path => {
+    const response = await fetch(base + path, { redirect: "manual" });
+    assert.equal(response.status, 200, path);
+    return response;
+  };
+  const robots = await get("/robots.txt");
+  assert.match(robots.headers.get("content-type"), /^text\/plain/);
+  assert.equal(await robots.text(), "User-agent: *\nAllow: /\n\nSitemap: " + origin + "/sitemap.xml\n");
+  const sitemap = await get("/sitemap.xml");
+  assert.match(sitemap.headers.get("content-type"), /^application\/xml/);
+  const xml = await sitemap.text();
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+  assert.deepEqual(urls, pages.map(page => origin + page.path));
+  assert.equal(new Set(urls).size, urls.length);
+  assert.doesNotMatch(xml, /lastmod|#|index\.html/);
+  const documents = new Map();
+  const titles = new Set();
+  const descriptions = new Set();
+  const links = new Set();
+  for (const url of urls) {
+    const { pathname } = new URL(url);
+    const response = await get(pathname);
+    assert.equal(response.headers.get("x-robots-tag"), null);
+    assert.match(response.headers.get("content-type"), /^text\/html/);
+    const html = await response.text();
+    documents.set(pathname, html);
+    assert.equal(html.match(/<h1\b/g)?.length, 1);
+    assert.match(html, /<html lang="en">/);
+    assert.match(html, /<meta name="viewport" content="width=device-width/);
+    assert.match(html, /<link rel="icon"/);
+    assert.ok(html.includes('<link rel="canonical" href="' + url + '">'));
+    assert.equal(html.match(/rel="canonical"/g)?.length, 1);
+    const title = html.match(/<title>([^<]+)<\/title>/)[1];
+    const fields = new Map([...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g)]
+      .map(([, key, value]) => [key, value]));
+    titles.add(title);
+    descriptions.add(fields.get("description"));
+    assert.ok(fields.get("description"));
+    assert.match(fields.get("robots"), /^index, follow/);
+    assert.equal(fields.get("og:url"), url);
+    assert.equal(fields.get("twitter:card"), "summary_large_image");
+    for (const prefix of ["og:", "twitter:"]) {
+      assert.equal(fields.get(prefix + "title"), title);
+      assert.equal(fields.get(prefix + "description"), fields.get("description"));
+      assert.equal(fields.get(prefix + "image"), origin + "/assets/brand/orbyte-banner.png");
+      assert.ok(fields.get(prefix + "image:alt"));
+    }
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
+    assert.equal(schema["@context"], "https://schema.org");
+    if (pathname === "/") {
+      assert.equal(schema["@type"], "WebSite");
+      assert.equal(schema.url, url);
+      assert.equal(schema.about["@type"], "SoftwareSourceCode");
+    } else {
+      assert.doesNotMatch(html, /<script[^>]+src=/);
+      assert.equal(schema["@type"], "BreadcrumbList");
+      assert.equal(schema.itemListElement.at(-1).item, url);
+      for (const [index, entry] of schema.itemListElement.entries()) {
+        assert.ok(urls.includes(entry.item));
+        assert.equal(entry.position, index + 1);
+        assert.ok(html.includes(">" + entry.name + "<"));
+      }
+    }
+    for (const [, target] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      const link = new URL(target, url);
+      if (link.origin === origin && !target.startsWith(origin)) links.add(link.href);
+    }
+    for (const alias of [pathname + "index.html", ...(pathname === "/" ? [] : [pathname.slice(0, -1)])]) {
+      const redirect = await fetch(base + alias + "?src=test", { redirect: "manual" });
+      assert.equal(redirect.status, 308);
+      assert.equal(redirect.headers.get("location"), pathname + "?src=test");
+    }
+  }
+  assert.equal(titles.size, urls.length);
+  assert.equal(descriptions.size, urls.length);
+  for (const url of urls.slice(1)) assert.ok(links.has(url), "Unlinked page " + url);
+  for (const link of links) {
+    const { pathname, hash } = new URL(link);
+    if (hash) assert.ok(documents.get(pathname)?.includes('id="' + hash.slice(1) + '"'), link);
+    if (!documents.has(pathname)) await (await get(pathname)).arrayBuffer();
+  }
+  const banner = await get("/assets/brand/orbyte-banner.png");
+  assert.equal(banner.headers.get("content-type"), "image/png");
+  const png = Buffer.from(await banner.arrayBuffer());
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2172, 724]);
+  assert.equal((await fetch(base + "/docs/unknown/")).status, 404);
+}
 
 test("Orbyte serves the pre-rendered React website and its assets", { timeout: 45000 }, async (t) => {
   const child = spawn(process.execPath, ["server.js", "0"], {
@@ -17,6 +108,11 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const { value } = await output[Symbol.asyncIterator]().next();
   assert.match(value, /Listening on 127\.0\.0\.1:\d+$/);
   const base = "http://127.0.0.1:" + value.split(":").at(-1);
+  await t.test("crawl sitemap, metadata, structured data, links and redirects", () => checkSearchPages(base));
+  const verification = await fetch(base + "/google970fbb28caf0d059.html", { redirect: "error" });
+  assert.equal(verification.status, 200);
+  assert.deepEqual(Buffer.from(await verification.arrayBuffer()),
+    Buffer.from("google-site-verification: google970fbb28caf0d059.html"));
   const page = await fetch(base);
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
@@ -58,7 +154,8 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const assets = new Set([...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)]
     .map((match) => match[1]).filter((path) => new URL(path, base).origin === base));
   assert.ok(assets.has("assets/server.svg"));
-  assert.ok(assets.has("assets/brand/mark.svg"));
+  assert.ok(assets.has("/assets/brand/mark.svg"));
+  assert.ok(assets.has("/styles.css"));
   assert.ok(![...assets].some(path => /\.png$/i.test(path)), "Keep source PNGs out of page assets");
   assert.ok(assets.has("LICENSE.txt"));
   assert.ok(assets.has("notices.txt"));
