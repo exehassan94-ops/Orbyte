@@ -24,8 +24,11 @@ app.onError((error, req, res, next) => {
 const server = await app.listen(({ port }) => { port.toFixed(); });
 await server.close();
 
-// @ts-expect-error Ports are numbers.
 createServer({ port: "8080" });
+await app.listen(process.env.PORT || 3000, ({ port }) => { port.toFixed(); });
+await app.close();
+// @ts-expect-error A boolean is not a port.
+createServer({ port: true });
 // @ts-expect-error A route requires a handler.
 app.get("/missing");
 app.get("/", (req, res) => {

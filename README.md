@@ -35,6 +35,8 @@ process.once("SIGINT", () => app.close());
 Open [the home page](http://127.0.0.1:8080/) or try
 [/users/42](http://127.0.0.1:8080/users/42) for a JSON response.
 By default the server listens on the loopback interface.
+Starting with v0.2.1, you can also use `await app.listen(process.env.PORT || 8080)`.
+Port strings must contain only decimal digits and represent a value from 0 to 65535.
 
 ## Project architecture
 

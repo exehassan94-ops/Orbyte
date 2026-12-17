@@ -1,8 +1,8 @@
 # Orbyte roadmap
 
 The twelve [original phases](specification.md#5-development-roadmap) are complete.
-The first public preview was v0.1.0. Version 0.2.0 adds a public static
-handler, inventory refresh and HTTP 100 Continue. See the [changelog](../CHANGELOG.md)
+The first public preview was v0.1.0. Version 0.2.1 adds decimal port strings,
+HTTP/1.0 support and static file revalidation. See the [changelog](../CHANGELOG.md)
 for release details. Full HTTP/1.1 compliance has not been established.
 
 | Phases | Delivered |

@@ -41,8 +41,11 @@ such as `env: { ORBYTE_PORT: "8081" }` for isolated tests.
 | `limits.maxFields` | `ORBYTE_MAX_FIELDS` | 100 |
 | `limits.maxBodyBytes` | `ORBYTE_MAX_BODY_BYTES` | 1048576 |
 
-Use integer options and unsigned decimal environment strings. Ports span
-0–65535. Connection and field limits start at one. Line and header limits
+Ports accept integers or decimal digit strings from 0 to 65535, so you can
+use `await app.listen(process.env.PORT || 3000)`. Signs, whitespace and
+fractions are rejected. Other numeric options still require integers when
+passed directly and unsigned decimal strings in the environment.
+Connection and field limits start at one. Line and header limits
 include CRLF and start at two bytes. A zero body limit allows only empty
 bodies. Size limits apply before application middleware.
 

@@ -5,7 +5,7 @@ import type { URLSearchParams } from "node:url";
 
 export interface ServerOptions {
   host?: string;
-  port?: number;
+  port?: number | string;
   env?: boolean | Record<string, string | undefined>;
   maxConnections?: number;
   maxRequestsPerConnection?: number;
@@ -99,7 +99,7 @@ export interface Application {
   notFound(render: ErrorPage): this;
   errorPage(status: number, render: ErrorPage): this;
   listen(callback?: ListeningCallback): Promise<RunningServer>;
-  listen(port: number | undefined, callback?: ListeningCallback): Promise<RunningServer>;
+  listen(port: number | string | undefined, callback?: ListeningCallback): Promise<RunningServer>;
   close(): Promise<void>;
 }
 

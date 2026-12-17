@@ -1,12 +1,17 @@
 # Orbyte release notes
 
-## Unreleased
+## 0.2.1
 
+- Accept decimal port strings in `createServer` and `app.listen` while keeping bound ports numeric.
 - Match routes by method and normalize percent escape casing.
 - Reset failed response headers, respect explicit media types and file status codes,
   accept empty JSON requests and signal closure during graceful shutdown.
 - Accept HTTP/1.0 and HTTP(S) absolute targets.
 - Add static file hashes, cache validation, single byte ranges and six MIME types.
+
+When upgrading, check routes that overlap across methods. Empty JSON bodies
+now leave `req.body` undefined. Reapply required security and CORS headers in
+error handlers. Static startup and refresh read each eligible file to hash it.
 
 ## 0.2.0
 

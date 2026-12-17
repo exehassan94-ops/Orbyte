@@ -21,6 +21,17 @@ test("defaults, explicit options and environment values have predictable precede
   assert.equal("env" in config, false);
 });
 
+test("only ports accept unsigned decimal strings as explicit options", () => {
+  for (const port of ["0", "003000", "8080", "65535"]) {
+    assert.equal(resolveConfig({ port, env: { ORBYTE_PORT: "9000" } }).port, Number(port));
+  }
+  for (const port of ["", " ", " 80", "80 ", "80\n", "-1", "+80", "1.5", "1e3", "0x50",
+    "3000abc", "65536", "9".repeat(400), null, false, ["80"]]) {
+    assert.throws(() => resolveConfig({ port }), RangeError);
+  }
+  assert.throws(() => resolveConfig({ maxConnections: "10" }), RangeError);
+});
+
 test("invalid limits fail before opening a socket", () => {
   for (const options of [
     { env: { ORBYTE_PORT: "80abc" } }, { port: 65536 }, { maxConnections: 0 },

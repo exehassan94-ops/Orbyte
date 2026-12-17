@@ -1,6 +1,6 @@
 # API reference
 
-Orbyte v0.2.0 exports [`createStaticHandler`](static-files.md),
+Orbyte v0.2.1 exports [`createStaticHandler`](static-files.md),
  `createServer` and three [middleware
 factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 `src/` are internal. See the [quick start](getting-started.md) for a complete app.
@@ -51,7 +51,9 @@ a value alone leaves the reply missing.
 
 The running server exposes `address` (including `address.address`, `family`
 and `port`), a live `activeConnections` count and asynchronous `close()`.
-Port 0 requests an OS-assigned port. A second listen while active rejects.
+Both `createServer({ port })` and `app.listen(port)` accept integers or decimal
+digit strings. The bound port is always a number. Port 0 or `"0"` requests
+an OS-assigned port. A second listen while active rejects.
 If the startup callback fails, Orbyte closes that listener before rejecting.
 
 ## Request

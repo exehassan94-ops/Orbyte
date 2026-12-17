@@ -25,6 +25,22 @@ async function start(t, setup, options = {}) {
   return { app, server, connect, get };
 }
 
+test("string ports bind TCP and expose numeric addresses after a rejected listen", async t => {
+  const app = createServer({ port: "0", logger: { info() {}, error() {} } });
+  t.after(() => app.close());
+  app.get("/", (_, res) => res.text("ok"));
+  await assert.rejects(app.listen("3000abc"), RangeError);
+  for (const input of [undefined, "0"]) {
+    let bound;
+    const server = await app.listen(input, ({ port }) => { bound = port; });
+    assert.ok(Number.isInteger(bound) && bound > 0);
+    assert.equal(server.address.port, bound);
+    const response = await fetch("http://127.0.0.1:" + bound + "/");
+    assert.equal(await response.text(), "ok");
+    await app.close();
+  }
+});
+
 test("request headers and content types, reply status and local redirects", async (t) => {
   const statuses = [];
   const { get } = await start(t, (app) => {

@@ -1,6 +1,6 @@
 {
   "name": "orbyte-server",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "keywords": ["http", "http-server", "web-server", "nodejs", "tcp", "routing", "middleware"],
   "license": "MIT",
   "description": "An independent HTTP/1.1 server engine built on TCP sockets.",

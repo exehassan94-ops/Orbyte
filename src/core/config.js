@@ -23,11 +23,13 @@ export function resolveConfig(options = {}) {
   }
   const host = config.host ?? source.ORBYTE_HOST ?? "127.0.0.1";
   if (typeof host !== "string" || !host.trim()) throw new TypeError("Invalid host");
+  const port = typeof config.port === "string" && /^\d+$/.test(config.port)
+    ? Number(config.port) : config.port;
   const timerMax = 2 ** 31 - 1;
   return {
     ...config,
     host,
-    port: integer(config.port, source.ORBYTE_PORT, 8080, 0, 65535),
+    port: integer(port, source.ORBYTE_PORT, 8080, 0, 65535),
     maxConnections: integer(config.maxConnections, source.ORBYTE_MAX_CONNECTIONS, 100, 1),
     maxRequestsPerConnection: integer(config.maxRequestsPerConnection, source.ORBYTE_MAX_REQUESTS_PER_CONNECTION, 0, 0),
     writeTimeoutMs: integer(config.writeTimeoutMs, source.ORBYTE_WRITE_TIMEOUT_MS, 30000, 0, timerMax),
