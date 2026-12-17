@@ -70,14 +70,15 @@ test("HEAD and empty GET release handles without a content read", async (t) => {
   let reads = 0;
   let closes = 0;
   const client = await connect(t, (request, reply) => {
-    reply.file({
+    reply.status(201).file({
       read() { reads++; throw new Error("Unexpected read"); },
       async close() { closes++; },
     }, request.method === "HEAD" ? 9000000 : 0);
   });
   client.write(get.replace("GET", "HEAD") + last);
   const wire = (await buffer(client)).toString();
-  assert.match(wire, /Content-Length: 9000000\r\n\r\nHTTP\/1\.1 200 OK/);
+  assert.match(wire, /^HTTP\/1\.1 201/);
+  assert.match(wire, /Content-Length: 9000000\r\n\r\nHTTP\/1\.1 201/);
   assert.match(wire, /Content-Length: 0\r\nConnection: close\r\n\r\n$/);
   assert.equal(reads, 0);
   assert.equal(closes, 2);

@@ -141,3 +141,45 @@ test("an idle keep-alive deadline starts again after a response", async (t) => {
   assert.match(result, /^HTTP\/1.1 200 /);
   assert.match(result, /done$/);
 });
+
+for (const prepared of [true, false]) {
+  test("shutdown signals close with prepared=" + prepared, async (t) => {
+    const entered = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    const { app, connect } = await start(t, app => {
+      app.get("/", async (_, res) => {
+        if (prepared) res.text("a\r\n\r\nb");
+        entered.resolve();
+        await resume.promise;
+        if (!prepared) res.text("a\r\n\r\nb");
+      });
+    });
+    const client = connect();
+    client.write("GET / HTTP/1.1\r\nHost: local\r\n\r\n".repeat(2));
+    await entered.promise;
+    const done = app.close();
+    resume.resolve();
+    assert.match((await buffer(client)).toString(), /Connection: close\r\n\r\na\r\n\r\nb$/);
+    await done;
+  });
+}
+
+test("HTTP/1.0 accepts hostless requests and always closes", async t => {
+  const { connect } = await start(t, app => app.get("/", (req, res) => res.text(req.version)));
+  for (const [headers, expected] of [
+    ["Connection: keep-alive\r\n", /^HTTP\/1\.0 200 .*Connection: close\r\n\r\n1\.0$/s],
+    ["Transfer-Encoding: chunked\r\n", /^HTTP\/1\.1 400/],
+    ["Expect: 100-continue\r\n", /^HTTP\/1\.1 417/],
+  ]) {
+    const socket = connect();
+    socket.write("GET / HTTP/1.0\r\n" + headers + "\r\n");
+    assert.match((await buffer(socket)).toString(), expected);
+  }
+});
+
+test("absolute targets preserve escaped bytes and override Host", async t => {
+  const { get } = await start(t, app => app.get("/", (req, res) =>
+    res.text([req.get("host"), req.path, req.rawQuery].join("|"))));
+  assert.ok((await get("https://[::1]:443?x=%2F")).endsWith("[::1]:443|/|x=%2F"));
+  assert.ok((await get("http://example.org/")).endsWith("example.org|/|"));
+});

@@ -43,3 +43,7 @@ in custom loggers. Clients still receive an empty error response.
 
 Catch startup failures around `await app.listen()`. A bind error or invalid
 TLS configuration occurs before requests can reach middleware.
+
+When a handler throws before preparing a reply, error handling starts with
+status 500 and fresh headers. Set any required CORS or security headers
+again in the error handler.

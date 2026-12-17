@@ -178,7 +178,7 @@ server's empty 500 fallback and closes the connection.
   logger omits raw paths, query strings, headers and bodies.
 - `json({ limit })` parses UTF-8 application/json and application/*+json
   payloads into `req.body` and keeps the original Buffer in `req.rawBody`.
-  Other media types pass through. Empty or malformed JSON returns 400,
+  Other media types pass through. Zero bytes leave req.body undefined. Malformed JSON returns 400,
   oversized JSON returns 413 and unsupported encodings return 415.
   The default is 1 MiB. This middleware runs after request buffering, so
   configure the server's maxBodyBytes limit separately.
@@ -247,12 +247,11 @@ registration for the same method and path throws and preserves the original.
 Paths must start with a slash and exclude query strings and fragments.
 
 Use `router.match(request.method, request.path)` with the parsed request.
-Exact paths win. Dynamic patterns such as `/users/:id` match one nonempty
+Exact paths win within each method. Dynamic patterns such as `/users/:id` match one nonempty
 segment per parameter. The first differing literal segment wins over a
-parameter, independent of registration order. Path selection precedes method
-selection. Equivalent patterns for one method are rejected. Names begin with
+parameter, independent of registration order. All matching paths contribute to Allow. Equivalent patterns for one method are rejected. Names begin with
 a letter or underscore and may then include digits. Names must be unique.
-Case, trailing slashes and percent escapes are significant. Query values
+Case and trailing slashes matter. Hex digits in escapes ignore case. Query values
 remain available on `request.query`. A match returns a frozen record with
 `method`, `path` and `handler`. A miss returns `null`.
 
@@ -298,10 +297,10 @@ passes the resolver can be served, including files with unknown extensions.
 Keep source code, credentials and untrusted uploads outside the public tree.
 
 The handler checks the open file's type, link count and size. The default
-limit is 8 MiB per file. The internal call `reply.file(handle, length, headers)`
+limit is 8 MiB per file. The internal call `reply.file(handle, length, headers, offset)`
 transfers ownership of the checked handle to the HTTP writer. It expects an
 already opened file and a trusted length. Use the static handler to resolve
-URL paths. HEAD and empty files require no reads of the payload.
+URL paths. HEAD skips streaming the payload.
 
 For GET, the writer sends the headers first and reuses a buffer of up to
 64 KiB. Each read waits for the prior socket write callback. This keeps a
@@ -340,7 +339,8 @@ occur when creating the resolver and should stop static server setup.
 The static handler inventories regular files during trusted initialization.
 After opening a path it compares the handle's device, file identifier,
 creation, change and modification timestamps and size with the inventory.
-Only that checked handle can supply a response. A mismatch results in 404.
+A change to ctime or mtime alone triggers a SHA-256 comparison against
+the startup digest. Different content or file identity results in 404.
 Keep the root and ancestors protected from untrusted writes. Metadata checks
 cannot prevent in-place changes to bytes during an active stream.
 
@@ -420,8 +420,8 @@ console.log(greeting.toString());
 
 Pass an optional final object with `status`, `headers`, `method` and `close`.
 For example, `text("Hello", { method: "HEAD" })` advertises five bytes and
-omits the body. The helpers reserve Content-Type. Use the serializer directly
-for custom representation headers.
+omits the body. Use res.setHeader("Content-Type", value) to override the default
+before calling a body helper.
 
 - `text` and `html` encode strings as UTF-8. HTML markup is passed through
   unchanged. Escape untrusted values before inserting them into markup.
@@ -557,7 +557,7 @@ const result = parser.push(Buffer.from("\nHost: localhost\r\n"));
 ```
 
 The result also includes the case-sensitive `method`, original `target` and
-`version` ("1.1"). The raw query preserves duplicate keys and percent escapes.
+`version` ("1.1" or "1.0"). The raw query preserves duplicate keys and percent escapes.
 An absent query is `null`. The remainder shares the final input buffer.
 Pass it to the header parser before reading more bytes. Only begin a
 new request line once the entire previous message has been consumed.
@@ -566,10 +566,13 @@ Call `end()` at EOF to detect truncation. An empty stream closes cleanly.
 Malformed, unsupported or oversized input throws `RequestLineError` with a
 `code`. Discard the parser after a result or error.
 
-Phase 3A requires single spaces, CRLF, HTTP/1.1 and a method matching the
+Orbyte requires single spaces, CRLF, HTTP/1.1 or HTTP/1.0 and a method matching the
 [RFC 9110 token grammar](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2).
 It supports origin-form paths and `OPTIONS *` (null path and query).
-Absolute-form and CONNECT authority-form remain unsupported. See
+HTTP and HTTPS absolute targets supply the effective Host. Orbyte preserves
+the raw target and routes on its path. CONNECT remains unsupported.
+HTTP/1.0 closes after one response and rejects Transfer-Encoding and Expect.
+During shutdown, unsent responses include Connection: close. See
 [RFC 9112 section 3](https://www.rfc-editor.org/rfc/rfc9112.html#section-3)
 for the full request-line rules.
 
@@ -582,14 +585,14 @@ Buffers while the return value is `null`. At the empty CRLF line the parser
 returns `{ headers, remainder }`. The remainder shares the last input buffer
 and may hold body bytes or another request. Pass it to the body parser first.
 
-Use `headers.get("host")[0]` to read the host. This Map uses lowercase names
+Use `headers.get("host")?.[0]` to read the host. This Map uses lowercase names
 and arrays of Latin-1 strings in arrival order for each name. It removes only
 leading and trailing spaces and tabs. It rejects folded lines and whitespace
 before the colon. Each line counts toward `maxFields` (default 100).
 `maxHeaderBytes` (default 16384) includes all header CRLFs and the final blank
 line, excluding the request line and any trailing bytes.
 
-Orbyte currently requires one nonempty Host. It accepts a restricted set of
+HTTP/1.1 requires one valid Host. HTTP/1.0 allows omission. It accepts a restricted set of
 ASCII names, IPv4 and bracketed IPv6, with an optional one-to-five-digit port
 up to 65535. This checks syntax only. Repeated Content-Length or Transfer-Encoding
 fields and combinations of the two are rejected. Content-Length remains a

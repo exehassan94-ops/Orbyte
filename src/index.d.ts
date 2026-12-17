@@ -29,7 +29,8 @@ export interface ServerOptions {
 
 export interface Request {
   method: string;
-  version: "1.1";
+  authority?: string;
+  version: "1.1" | "1.0";
   target: string;
   path: string | null;
   rawQuery: string | null;
@@ -68,7 +69,7 @@ export interface Response {
   binary(bytes: Buffer, type?: string, options?: ResponseOptions): void;
   empty(options?: ResponseOptions): void;
   redirect(path: string, status?: 301 | 302 | 303 | 307 | 308): void;
-  file(handle: FileHandle, length: number, headers?: ResponseHeaders): void;
+  file(handle: FileHandle, length: number, headers?: ResponseHeaders, offset?: number): void;
 }
 
 export type Next = (error?: unknown) => Promise<void>;

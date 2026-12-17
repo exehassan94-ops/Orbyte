@@ -10,6 +10,10 @@ function allowedMethods(methods) {
 // Match the encoded path syntax accepted by the request-line parser, excluding queries.
 const PATH = /^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*$/;
 
+function canonical(path) {
+  return path.replace(/%[a-fA-F0-9]{2}/g, escape => escape.toUpperCase());
+}
+
 export class Router {
   #routes = new Map();
   #patterns = new Map();
@@ -22,7 +26,8 @@ export class Router {
     }
     if (typeof handler !== "function") throw new TypeError("Expected a route handler");
 
-    const { parts, names } = compilePath(path);
+    const key = canonical(path);
+    const { parts, names } = compilePath(key);
     if (names.length) {
       const patterns = this.#patterns.get(parts.length) ?? [];
       let pattern = patterns.find((item) => parts.every((part, i) => part === item.parts[i]));
@@ -38,10 +43,10 @@ export class Router {
       return this;
     }
 
-    let methods = this.#routes.get(path);
+    let methods = this.#routes.get(key);
     if (!methods) {
       methods = new Map();
-      this.#routes.set(path, methods);
+      this.#routes.set(key, methods);
     }
     if (methods.has(method)) throw new Error("Duplicate route: " + method + " " + path);
     methods.set(method, Object.freeze({ method, path, handler }));
@@ -49,10 +54,12 @@ export class Router {
     return this;
   }
 
-  #lookup(path) {
+  *#matches(path) {
+    if (typeof path !== "string" || !PATH.test(path)) return;
+    path = canonical(path);
     const methods = this.#routes.get(path);
-    if (methods) return { methods };
-    if (typeof path !== "string" || !PATH.test(path)) return null;
+    if (methods) yield { methods };
+    if (!this.#patterns.size) return;
     const parts = path.split("/");
     for (const pattern of this.#patterns.get(parts.length) ?? []) {
       const values = [];
@@ -62,9 +69,8 @@ export class Router {
         values.push(parts[i]);
         return true;
       });
-      if (matches) return { methods: pattern.methods, values };
+      if (matches) yield { methods: pattern.methods, values };
     }
-    return null;
   }
 
   #select(method, match) {
@@ -76,12 +82,19 @@ export class Router {
   }
 
   match(method, path) {
-    return this.#select(method, this.#lookup(path));
+    for (const match of this.#matches(path)) {
+      if (match.methods.has(method)) return this.#select(method, match);
+    }
+    return null;
   }
 
   allowedMethods(path) {
-    const methods = path === null ? this.#registered : this.#lookup(path)?.methods;
-    return methods ? allowedMethods(methods).split(", ") : [];
+    if (path === null) return allowedMethods(this.#registered).split(", ");
+    const methods = new Set();
+    for (const match of this.#matches(path)) {
+      for (const method of match.methods.keys()) methods.add(method);
+    }
+    return methods.size ? allowedMethods(methods).split(", ") : [];
   }
 
   // Return a handler match or an automatic empty HTTP response.
@@ -91,20 +104,18 @@ export class Router {
     if (method === "OPTIONS" && path === null) {
       return { status: 204, headers: { Allow: allowedMethods(this.#registered) } };
     }
-    const match = this.#lookup(path);
-    if (!match) return { status: 404 };
-    const selected = method === "HEAD" && !match.methods.has("HEAD") ? "GET" : method;
-    if (match.methods.has(selected)) {
-      try {
-        return this.#select(selected, match);
-      } catch (error) {
-        if (error instanceof URIError) return { status: 400 };
-        throw error;
-      }
+    try {
+      const route = this.match(method, path) ?? (method === "HEAD" && this.match("GET", path));
+      if (route) return route;
+    } catch (error) {
+      if (error instanceof URIError) return { status: 400 };
+      throw error;
     }
+    const allowed = this.allowedMethods(path);
+    if (!allowed.length) return { status: 404 };
     return {
       status: method === "OPTIONS" ? 204 : 405,
-      headers: { Allow: allowedMethods(match.methods) },
+      headers: { Allow: allowed.join(", ") },
     };
   }
 }

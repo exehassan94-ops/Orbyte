@@ -1,5 +1,13 @@
 # Orbyte release notes
 
+## Unreleased
+
+- Match routes by method and normalize percent escape casing.
+- Reset failed response headers, respect explicit media types and file status codes,
+  accept empty JSON requests and signal closure during graceful shutdown.
+- Accept HTTP/1.0 and HTTP(S) absolute targets.
+- Add static file hashes, cache validation, single byte ranges and six MIME types.
+
 ## 0.2.0
 
 - Accept small chunks up to the decoded upload limit while bounding optional metadata.

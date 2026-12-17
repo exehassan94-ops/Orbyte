@@ -3,6 +3,20 @@ import { test } from "node:test";
 import { RequestParser } from "../../src/http/parser/request-parser.js";
 import { Router } from "../../src/router/router.js";
 
+test("method overlaps and encoded literals work in either registration order", () => {
+  for (const reverse of [true, false]) {
+    const router = new Router();
+    const routes = [["GET", "/users/me"], ["POST", "/users/:id"], ["HEAD", "/users/:id"]];
+    for (const [method, path] of reverse ? routes.reverse() : routes) router.register(method, path, () => {});
+    assert.equal(router.resolve("POST", "/users/me").params.id, "me");
+    assert.equal(router.resolve("HEAD", "/users/me").method, "HEAD");
+    assert.deepEqual(router.allowedMethods("/users/me"), ["GET", "POST", "HEAD", "OPTIONS"]);
+    router.register("GET", "/caf%C3%A9", () => {});
+    assert.equal(router.match("GET", "/caf%c3%a9").path, "/caf%C3%A9");
+    assert.throws(() => router.register("GET", "/caf%c3%a9", () => {}), /Duplicate/);
+  }
+});
+
 test("HEAD falls back to GET with params and explicit HEAD wins", () => {
   const get = () => {};
   const head = () => {};
@@ -22,9 +36,11 @@ test("automatic OPTIONS and 405 share an ordered path-specific Allow", () => {
   const headers = { Allow: "GET, POST, HEAD, OPTIONS" };
   assert.deepEqual(router.resolve("OPTIONS", "/users/2"), { status: 204, headers });
   assert.deepEqual(router.resolve("PATCH", "/users/2"), { status: 405, headers });
-  assert.deepEqual(router.resolve("GET", "/users/admin"),
-    { status: 405, headers: { Allow: "DELETE, OPTIONS" } });
-  assert.equal(router.resolve("HEAD", "/users/admin").status, 405);
+  assert.equal(router.resolve("GET", "/users/admin").params.id, "admin");
+  assert.equal(router.resolve("HEAD", "/users/admin").method, "GET");
+  for (const method of ["PATCH", "OPTIONS"]) {
+    assert.equal(router.resolve(method, "/users/admin").headers.Allow, "GET, POST, DELETE, HEAD, OPTIONS");
+  }
 });
 
 test("explicit OPTIONS overrides only its resource and OPTIONS * covers the server", () => {

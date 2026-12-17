@@ -1,4 +1,7 @@
-import { lstat, opendir, realpath, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { constants } from "node:fs";
+import { streamFile } from "../static/file-stream.js";
+import { lstat, open, opendir, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 
 const DEVICE =
@@ -48,7 +51,25 @@ function segments(path) {
 // Capture identities during trusted setup, before accepting any requests.
 // BigInt preserves the full filesystem identifiers, including on Windows.
 function identity(info) {
-  return [info.dev, info.ino, info.birthtimeNs, info.ctimeNs, info.mtimeNs, info.size].join(":");
+  return [info.dev, info.ino, info.birthtimeNs, info.size].join(":");
+}
+
+function revision(info) {
+  return info.ctimeNs + ":" + info.mtimeNs;
+}
+
+export function openAsset(path) {
+  return open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+}
+
+async function digest(file, info) {
+  const hash = createHash("sha256");
+  await streamFile(file, Number(info.size), chunk => hash.update(chunk));
+  const after = await file.stat({ bigint: true });
+  if (revision(after) !== revision(info) || identity(after) !== identity(info) || after.nlink !== 1n) {
+    return null;
+  }
+  return hash.digest("base64url");
 }
 
 export async function createAssetCheck(base, maxFileBytes) {
@@ -62,13 +83,31 @@ export async function createAssetCheck(base, maxFileBytes) {
         await scan(path, depth + 1);
       } else if (info.isFile() && info.nlink === 1n && info.size <= maxFileBytes) {
         if (info.ino === 0n) throw new Error("Static assets require stable file identifiers");
-        files.set(path, identity(info));
+        const file = await openAsset(path);
+        try {
+          const current = await file.stat({ bigint: true });
+          if (!current.isFile() || current.nlink !== 1n || identity(current) !== identity(info)) {
+            throw new Error("Asset changed during scan");
+          }
+          const hash = await digest(file, current);
+          if (!hash) throw new Error("Asset changed during scan");
+          files.set(path, { id: identity(current), revision: revision(current), hash });
+        } finally {
+          await file.close();
+        }
       }
     }
   }
   await scan(base, 1);
-  return (path, info) => info.isFile() && info.nlink === 1n &&
-    info.size <= maxFileBytes && files.get(path) === identity(info);
+  return async (path, info, file) => {
+    const asset = files.get(path);
+    if (!asset || !info.isFile() || info.nlink !== 1n || asset.id !== identity(info)) return null;
+    if (asset.revision !== revision(info)) {
+      if (await digest(file, info) !== asset.hash) return null;
+      asset.revision = revision(info);
+    }
+    return asset.hash;
+  };
 }
 
 // Configure once with a trusted, stable directory. No file contents are read.

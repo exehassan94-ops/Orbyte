@@ -34,7 +34,8 @@ does not guarantee the client has received bytes.
   The default is `console.info`. The route is a pattern or null. Raw paths,
   query strings, headers and bodies stay out of this log.
 - `json({ limit })` parses UTF-8 `application/json` and `application/*+json`.
-  It preserves `req.rawBody`. Other media types pass through unchanged.
+  It preserves `req.rawBody`. Zero bytes leave `req.body` undefined.
+  Whitespace alone returns 400. Other media types pass through unchanged.
   The default is 1 MiB. Set [maxBodyBytes](configuration.md) separately
   because the parser buffers the request before middleware runs.
 - `cors({ origins, allowedHeaders })` enables cross-origin sharing without

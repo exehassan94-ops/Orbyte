@@ -10,7 +10,7 @@ export class HeaderError extends Error {
   }
 }
 
-function validHost(value) {
+export function validHost(value) {
   const match = /^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._~-]+)(?::([0-9]{1,5}))?$/.exec(value);
   if (!match) return false;
   const [, host, port] = match;
@@ -66,8 +66,10 @@ export class HeaderParser {
   #afterCR = false;
   #closed = false;
   #headers = new Map();
+  #requireHost;
 
-  constructor({ maxHeaderBytes = 16384, maxFields = 100 } = {}) {
+  constructor({ maxHeaderBytes = 16384, maxFields = 100 } = {}, requireHost = true) {
+    this.#requireHost = requireHost;
     if (!Number.isSafeInteger(maxHeaderBytes) || maxHeaderBytes < 2) {
       throw new RangeError("maxHeaderBytes must allow at least CRLF");
     }
@@ -91,7 +93,7 @@ export class HeaderParser {
       if (this.#afterCR) {
         if (byte !== 10) throw new HeaderError("INVALID_LINE_ENDING");
         if (this.#length === 0) {
-          if (!this.#headers.has("host")) throw new HeaderError("MISSING_HOST");
+          if (this.#requireHost && !this.#headers.has("host")) throw new HeaderError("MISSING_HOST");
           return { headers: this.#headers, remainder: chunk.subarray(i + 1) };
         }
         addField(this.#headers, this.#line.toString("latin1", 0, this.#length));

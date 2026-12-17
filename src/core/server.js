@@ -1,4 +1,4 @@
-import { listenHttp } from "../http/http-server.js";
+import { beginErrorResponse, listenHttp } from "../http/http-server.js";
 import { resolveConfig } from "./config.js";
 import { METHODS, Router } from "../router/router.js";
 import { runMiddleware, validateMiddleware } from "../middleware/middleware-engine.js";
@@ -32,7 +32,7 @@ export function createServer(options = {}) {
       const handlers = [...errorStack];
       if (pages.has(500)) handlers.push(() => page(500));
       if (!handlers.length) throw error;
-      reply.status(500);
+      reply[beginErrorResponse]();
       await runMiddleware(handlers, request, reply, error);
     }
   }

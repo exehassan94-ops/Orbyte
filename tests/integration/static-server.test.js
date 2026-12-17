@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,10 +19,10 @@ async function serve(t, root, options) {
     onRequest: await createStaticHandler(root, options),
   });
   t.after(() => server.close());
-  return async (target, method = "GET") => {
+  return async (target, method = "GET", fieldsIn = "") => {
     const client = createConnection({ host: "127.0.0.1", port: server.address.port });
     client.setTimeout(4000, () => client.destroy(new Error("Static response timeout")));
-    client.write(method + " " + target + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    client.write(method + " " + target + " HTTP/1.1\r\nHost: localhost\r\n" + fieldsIn + "Connection: close\r\n\r\n");
     const wire = await buffer(client);
     const split = wire.indexOf("\r\n\r\n");
     assert.ok(split > 0);
@@ -133,4 +133,70 @@ test("extension lookup is case insensitive and uses a binary fallback", () => {
   assert.equal(mimeType("file.json"), "application/json");
   assert.equal(mimeType("favicon.ico"), "image/x-icon");
   assert.equal(mimeType("file.html.unknown"), "application/octet-stream");
+});
+
+test("additional static media types are case insensitive", () => {
+  for (const [ext, expected] of Object.entries({
+    wasm: "application/wasm", woff: "font/woff", mp4: "video/mp4",
+    pdf: "application/pdf", xml: "application/xml", webmanifest: "application/manifest+json",
+  })) assert.equal(mimeType("file." + ext.toUpperCase()), expected);
+});
+
+test("timestamp drift admits unchanged bytes but rejects same-size edits", async t => {
+  const root = await fixture(t);
+  const path = join(root, "asset");
+  await writeFile(path, "good");
+  const request = await serve(t, root);
+  await utimes(path, 1000000000, 1000000000);
+  assert.equal((await request("/asset")).body.toString(), "good");
+  await writeFile(path, "evil");
+  assert.equal((await request("/asset")).status, 404);
+});
+
+test("cache validation honors ETag before dates on GET and HEAD", async t => {
+  const request = await serve(t, example);
+  const { headers } = await request("/");
+  const tag = headers.get("ETag");
+  const date = "If-Modified-Since: " + headers.get("Last-Modified") + "\r\n";
+  assert.equal(headers.get("Cache-Control"), "no-cache");
+  for (const method of ["GET", "HEAD"]) {
+    for (const fields of [date, "If-None-Match: *\r\n", 'If-None-Match: "old", W/' + tag + "\r\n"]) {
+      const result = await request("/", method, fields);
+      assert.equal(result.status, 304);
+      assert.equal(result.headers.get("ETag"), tag);
+      assert.equal(result.body.length, 0);
+    }
+    assert.equal((await request("/", method, 'If-None-Match: "old"\r\n' + date)).status, 200);
+  }
+});
+
+test("single byte ranges stream exact slices and respect validators", async t => {
+  const root = await fixture(t);
+  const data = Buffer.alloc(140000);
+  for (let i = 0; i < data.length; i++) data[i] = i % 251;
+  await writeFile(join(root, "asset"), data);
+  await writeFile(join(root, "empty"), "");
+  const request = await serve(t, root);
+  const tag = (await request("/asset", "HEAD")).headers.get("ETag");
+  for (const [spec, start, end] of [
+    ["0-0", 0, 0], ["1-131073", 1, 131073], ["-17", 139983, 139999],
+    ["139990-", 139990, 139999], ["139999-999999", 139999, 139999],
+  ]) {
+    const result = await request("/asset", "GET", "Range: bytes=" + spec + "\r\nIf-Range: " + tag + "\r\n");
+    assert.equal(result.status, 206);
+    assert.equal(result.headers.get("Content-Range"), "bytes " + start + "-" + end + "/140000");
+    assert.deepEqual(result.body, data.subarray(start, end + 1));
+  }
+  for (const spec of ["140000-", "-0"]) {
+    const result = await request("/asset", "GET", "Range: bytes=" + spec + "\r\n");
+    assert.equal(result.status, 416);
+    assert.equal(result.headers.get("Content-Range"), "bytes */140000");
+  }
+  const range = "Range: bytes=0-1\r\n";
+  assert.equal((await request("/empty", "GET", range)).status, 416);
+  assert.equal((await request("/asset", "HEAD", range)).status, 200);
+  for (const fields of [range + 'If-Range: "old"\r\n', "Range: bytes=1-2,4-5\r\n", "Range: bytes=3-1\r\n"]) {
+    assert.deepEqual((await request("/asset", "GET", fields)).body, data);
+  }
+  assert.equal((await request("/asset", "GET", range + "If-None-Match: " + tag + "\r\n")).status, 304);
 });

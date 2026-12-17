@@ -107,7 +107,7 @@ to check matching and dispatch over TCP.
 
 Phase 5D verified [static file delivery](architecture.md#static-file-delivery)
 in the in-app browser and tested concurrent requests and access restrictions.
-GET streams files in chunks of up to 64 KiB. HEAD returns metadata without reading file contents.
+GET streams files in chunks of up to 64 KiB. HEAD returns metadata without streaming a body.
 The default file size limit remains 8 MiB. Configure `maxFileBytes` to serve
 larger files.
 

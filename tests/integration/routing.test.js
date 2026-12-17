@@ -93,7 +93,7 @@ test("startup errors and repeated shutdowns leave the app reusable", async (t) =
   await Promise.all([app.close(), app.close()]);
 });
 
-test("overlapping patterns keep path priority even when the method differs", async (t) => {
+test("overlapping patterns rank paths within the requested method", async (t) => {
   const app = application(t);
   app.get("/:collection/edit", (_, res) => res.send("general"))
     .get("/users/:id", (req, res) => res.send(req.params.id))
@@ -102,9 +102,10 @@ test("overlapping patterns keep path priority even when the method differs", asy
   const server = await app.listen();
   assert.equal((await request(server, "GET", "/users/edit")).body.toString(), "edit");
   assert.equal((await request(server, "GET", "/teams/edit")).body.toString(), "general");
-  const denied = await request(server, "GET", "/users/me");
+  assert.equal((await request(server, "GET", "/users/me")).body.toString(), "me");
+  const denied = await request(server, "PUT", "/users/me");
   assert.equal(denied.status, 405);
-  assert.equal(denied.headers.get("Allow"), "POST, OPTIONS");
+  assert.equal(denied.headers.get("Allow"), "GET, POST, HEAD, OPTIONS");
   assert.equal((await request(server, "POST", "/users/me")).status, 204);
 });
 

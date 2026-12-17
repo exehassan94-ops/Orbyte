@@ -16,6 +16,12 @@ const types = new Map([
   [".avif", "image/avif"],
   [".svg", "image/svg+xml"],
   [".ico", "image/x-icon"],
+  [".wasm", "application/wasm"],
+  [".woff", "font/woff"],
+  [".mp4", "video/mp4"],
+  [".pdf", "application/pdf"],
+  [".xml", "application/xml"],
+  [".webmanifest", "application/manifest+json"],
   [".woff2", "font/woff2"],
 ]);
 

@@ -64,12 +64,15 @@ test("malformed and unsupported inputs fail closed", () => {
     ["GET / HTTP/1.1\n", "INVALID_LINE_ENDING"],
     ["GET / HTTP/1.1\rX", "INVALID_LINE_ENDING"],
     ["GET / HTTP/1.10", "INVALID_VERSION"],
-    ["GET / HTTP/1.0", "UNSUPPORTED_VERSION"],
+    ["GET / HTTP/1.2", "UNSUPPORTED_VERSION"],
     ["GET /#frag HTTP/1.1", "INVALID_TARGET"],
     ["GET /%xy HTTP/1.1", "INVALID_TARGET"],
     ["GET * HTTP/1.1", "INVALID_TARGET"],
     ["CONNECT example.org:443 HTTP/1.1", "UNSUPPORTED_TARGET_FORM"],
-    ["GET http://example.org/ HTTP/1.1", "UNSUPPORTED_TARGET_FORM"],
+    ["GET http://user@example.org/ HTTP/1.1", "INVALID_TARGET"],
+    ["GET http:/// HTTP/1.1", "INVALID_TARGET"],
+    ["GET https://local:65536/ HTTP/1.1", "INVALID_TARGET"],
+    ["GET http://local/path#fragment HTTP/1.1", "INVALID_TARGET"],
   ]) {
     const parser = new RequestLineParser();
     assert.throws(() => parser.push(Buffer.from(input + "\r\n", "latin1")),

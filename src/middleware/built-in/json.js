@@ -16,6 +16,10 @@ export function json({ limit = 1024 * 1024 } = {}) {
       return res.empty({ status: 415 });
     }
     req.rawBody = req.body;
+    if (req.rawBody.length === 0) {
+      req.body = undefined;
+      return next();
+    }
     try {
       req.body = JSON.parse(decoder.decode(req.rawBody));
     } catch {

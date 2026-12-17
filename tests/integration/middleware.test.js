@@ -111,10 +111,24 @@ test("JSON respects media types, byte limits, charset and raw bytes", async (t) 
   const result = await post("false", "application/problem+json; charset=UTF-8");
   assert.deepEqual(JSON.parse(result.content), { value: false, raw: "false", binary: false });
   assert.equal((await post("{")).status, 400);
-  assert.equal((await post("")).status, 400);
+  assert.deepEqual(JSON.parse((await post("")).content), { raw: "", binary: false });
+  assert.equal((await post(" ")).status, 400);
   assert.equal((await post('"🌍🌍"')).status, 413);
   assert.equal((await post("null", "application/json;charset=latin1")).status, 415);
   assert.equal(JSON.parse((await post("text", "text/plain")).content).binary, true);
+});
+
+test("empty JSON on GET and DELETE passes through without inventing data", async t => {
+  const send = await start(t, app => {
+    app.use(json());
+    const respond = (req, res) => res.json([req.body === undefined, req.rawBody.length]);
+    app.get("/", respond).delete("/", respond);
+  });
+  for (const method of ["GET", "DELETE"]) {
+    const result = await send("/", { method, headers: ["Content-Type: application/json"] });
+    assert.equal(result.status, 200);
+    assert.deepEqual(JSON.parse(result.content), [true, 0]);
+  }
 });
 
 test("request logs contain only the method and registered pattern", async (t) => {
@@ -168,6 +182,45 @@ test("middleware headers apply to automatic responses and invalid values never r
   const invalid = await request("/");
   assert.equal(invalid.status, 500);
   assert.doesNotMatch(invalid.head, /Invalid/);
+});
+
+test("a custom Content-Type overrides each buffered helper default exactly once", async t => {
+  const send = await start(t, app => {
+    for (const name of ["text", "html", "json"]) {
+      app.get("/" + name, (_, res) => res.setHeader("cOnTenT-TyPe", "application/custom")[name]("ok"));
+    }
+    app.get("/bad", (_, res) => res.setHeader("Content-Type", "text/plain\r\nX-Bad: yes").text("oops"));
+  });
+  for (const name of ["text", "html", "json"]) {
+    const { status, head, content } = await send("/" + name);
+    assert.equal(status, 200);
+    assert.deepEqual(head.match(/Content-Type:.*/gi), ["Content-Type: application/custom"]);
+    assert.equal(content, name === "json" ? '"ok"' : "ok");
+  }
+  assert.equal((await send("/bad")).status, 500);
+});
+
+test("error middleware and 500 pages can replace stale headers", async t => {
+  for (const page of [true, false]) {
+    const send = await start(t, app => {
+      app.use(cors());
+      app.get("/", (_, res) => {
+        res.status(201).setHeader("X-Trace", "old").setHeader("Set-Cookie", "stale=1");
+        throw new Error("private");
+      });
+      const render = (_, res) => res.text("recovered", { headers: {
+        "x-trace": "new", "Access-Control-Allow-Origin": "https://app.example",
+      } });
+      if (page) app.errorPage(500, render);
+      else app.onError((err, req, res) => render(req, res));
+    });
+    const { status, head, content } = await send("/", { headers: ["Origin: https://app.example"] });
+    assert.equal(status, 500);
+    assert.equal(content, "recovered");
+    assert.match(head, /x-trace: new/);
+    assert.match(head, /Access-Control-Allow-Origin: https:\/\/app.example/);
+    assert.doesNotMatch(head, /old|stale/);
+  }
 });
 
 test("async exceptions and next(error) reach ordered error handlers", async (t) => {

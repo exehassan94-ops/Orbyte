@@ -65,15 +65,21 @@ export class RequestParser {
           rawQuery: query,
           query: new URLSearchParams(query === null ? "" : "?" + query),
         };
-        this.#stage = new HeaderParser(this.#options);
+        this.#stage = new HeaderParser(this.#options, line.version === "1.1");
         chunk = remainder;
       }
       if (this.#stage instanceof HeaderParser) {
         const section = this.#stage.push(chunk);
         if (!section) return null;
+        if (this.#request.authority) section.headers.set("host", [this.#request.authority]);
         this.#request.headers = section.headers;
-        this.#request.close = shouldClose(section.headers);
+        const legacy = this.#request.version === "1.0";
+        if (legacy && section.headers.has("transfer-encoding")) {
+          throw new HeaderError("INVALID_TRANSFER_ENCODING");
+        }
+        this.#request.close = shouldClose(section.headers) || legacy;
         const expectations = section.headers.get("expect");
+        if (legacy && expectations) throw new HeaderError("UNSUPPORTED_EXPECTATION");
         if (expectations && !expectations.every(value =>
           value.split(",").every(item => /^[ \t]*100-continue[ \t]*$/i.test(item)))) {
           throw new HeaderError("UNSUPPORTED_EXPECTATION");

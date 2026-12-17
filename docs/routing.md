@@ -24,11 +24,11 @@ The DELETE example demonstrates a 204 response without storing data.
 
 1. Register a path starting with `/`. Keep query strings out of the pattern.
    Literal segments are case sensitive and stay encoded. A trailing slash matters.
-2. Exact paths win. Otherwise the first differing literal segment wins over
+2. Within each method, exact paths win. Otherwise the first differing literal segment wins over
    a parameter. Each `:name` matches one nonempty segment. Names start with
    a letter or underscore and can also contain digits. Use unique names.
-3. Orbyte selects the path before the method. For example, DELETE on
-   `/items/latest` returns 405 with Allow even though `/items/:id` accepts DELETE.
+3. DELETE on `/items/latest` reaches DELETE `/items/:id` with id `latest`.
+   Allow includes all matching methods. Hex digits in percent escapes ignore case.
    Duplicate methods for equivalent patterns fail during registration.
 4. Parameters are decoded once after matching. Validate them before use.
    Encoded separators can appear in decoded values. Avoid using them as file paths.

@@ -1,3 +1,5 @@
+import { validHost } from "./header-parser.js";
+
 const METHOD = /^[!#$%&'*+.^_|\x60~0-9A-Za-z-]+$/;
 const TARGET = /^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*$/;
 
@@ -19,24 +21,33 @@ function parseLine(line) {
   if (!/^HTTP\/[0-9]\.[0-9]$/.test(protocol)) {
     throw new RequestLineError("INVALID_VERSION");
   }
-  if (protocol !== "HTTP/1.1") throw new RequestLineError("UNSUPPORTED_VERSION");
+  const version = protocol.slice(5);
+  if (version !== "1.1" && version !== "1.0") throw new RequestLineError("UNSUPPORTED_VERSION");
 
   if (target === "*" && method === "OPTIONS") {
-    return { method, target, version: "1.1", path: null, query: null };
+    return { method, target, version, path: null, query: null };
   }
-  if (method === "CONNECT" || /^https?:\/\//i.test(target)) {
+  if (method === "CONNECT") {
     throw new RequestLineError("UNSUPPORTED_TARGET_FORM");
   }
-  if (!TARGET.test(target)) throw new RequestLineError("INVALID_TARGET");
+  // Split without URL normalization so static path checks see the original bytes.
+  const absolute = /^https?:\/\/([^/?]*)(.*)$/i.exec(target);
+  let resource = target;
+  if (absolute) {
+    if (!validHost(absolute[1])) throw new RequestLineError("INVALID_TARGET");
+    resource = absolute[2].startsWith("/") ? absolute[2] : "/" + absolute[2];
+  }
+  if (!TARGET.test(resource)) throw new RequestLineError("INVALID_TARGET");
 
   // Preserve encoded delimiters and distinguish a missing query from an empty one.
-  const separator = target.indexOf("?");
+  const separator = resource.indexOf("?");
   return {
     method,
     target,
-    version: "1.1",
-    path: separator < 0 ? target : target.slice(0, separator),
-    query: separator < 0 ? null : target.slice(separator + 1),
+    version,
+    ...(absolute && { authority: absolute[1] }),
+    path: separator < 0 ? resource : resource.slice(0, separator),
+    query: separator < 0 ? null : resource.slice(separator + 1),
   };
 }
 

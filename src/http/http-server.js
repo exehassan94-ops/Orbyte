@@ -10,6 +10,8 @@ import { addRequestHelpers } from "./request.js";
 import { createLifecycle } from "./connection-lifecycle.js";
 import { resolveConfig } from "../core/config.js";
 
+export const beginErrorResponse = Symbol("beginErrorResponse");
+
 function errorStatus(code) {
   switch (code) {
     case "BODY_TOO_LARGE": return 413;
@@ -54,6 +56,11 @@ async function respond(handler, request, socket, timeoutMs) {
     if (response) throw new Error("Only one response is allowed");
     const settings = { ...options, method };
     settings.headers = mergeHeaders(settings.headers);
+    const type = fields.get("content-type");
+    if (type && format !== empty) {
+      settings.contentType = type[1];
+      delete settings.headers[type[0]];
+    }
     if (selectedStatus !== undefined && settings.status === undefined) {
       settings.status = selectedStatus;
     }
@@ -64,6 +71,10 @@ async function respond(handler, request, socket, timeoutMs) {
   }
 
   const reply = {
+    [beginErrorResponse]() {
+      fields.clear();
+      selectedStatus = 500;
+    },
     get prepared() { return response !== undefined; },
     get statusCode() { return response?.status ?? selectedStatus ?? 200; },
     redirect(location, status = 302) {
@@ -103,11 +114,15 @@ async function respond(handler, request, socket, timeoutMs) {
     json: (value, options) => prepare(json, [value], options),
     binary: (bytes, type, options) => prepare(binary, [bytes, type], options),
     empty: (options) => prepare(empty, [], options),
-    file(file, length, headers) {
+    file(file, length, headers, offset = 0) {
+      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(offset + length)) {
+        throw new RangeError("Invalid file offset or length");
+      }
       controller.signal.throwIfAborted();
       if (response) throw new Error("Only one response is allowed");
-      const wire = serializeHead({ method, length, headers: mergeHeaders(headers), close });
-      response = { wire, close, file, length: method === "HEAD" ? 0 : length };
+      const status = selectedStatus ?? 200;
+      const wire = serializeHead({ status, method, length, headers: mergeHeaders(headers), close });
+      response = { wire, close, status, file, offset, length: method === "HEAD" ? 0 : length };
     },
   };
   try {
@@ -157,6 +172,7 @@ export async function listenHttp(options = {}) {
       try {
         for await (const request of readRequests(socket, limits, connection, send)) {
           if (++served === maxRequestsPerConnection) request.close = true;
+          const legacy = request.version === "1.0";
           let response;
           try {
             response = await respond(onRequest, request, socket, handlerTimeoutMs);
@@ -168,9 +184,18 @@ export async function listenHttp(options = {}) {
           }
           try {
             if (socket.destroyed) return;
-            await send(response.wire);
+            if (legacy) response.wire.write("HTTP/1.0", 0, "ascii");
+            // Shutdown can begin after the handler has prepared the response.
+            if (connection.draining && !response.close) {
+              const split = response.wire.indexOf("\r\n\r\n") + 2;
+              await send(response.wire.subarray(0, split));
+              await send(Buffer.from("Connection: close\r\n"));
+              await send(response.wire.subarray(split));
+            } else {
+              await send(response.wire);
+            }
             if (response.file && response.length) {
-              await streamFile(response.file, response.length, send);
+              await streamFile(response.file, response.length, send, response.offset);
             }
           } finally {
             await response.file?.close();

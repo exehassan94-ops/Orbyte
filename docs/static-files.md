@@ -34,8 +34,9 @@ the listener to assets, follow the [standalone example](../examples/static-files
 
 ## File policy
 
-At startup Orbyte scans the public tree and records file identities without
-loading file contents. Use a filesystem with stable file identifiers.
+At startup Orbyte scans the public tree and records identities and SHA-256 hashes.
+Startup and refresh read every eligible file in bounded chunks. A timestamp
+change triggers another hash check, allowing unchanged bytes to stay available. Use a filesystem with stable file identifiers.
 New, replaced or modified assets can return 404 until you call
 `await serve.refresh()` from trusted deployment code after writes finish.
 The handler swaps inventories only after a successful scan. Never expose
@@ -53,3 +54,14 @@ streams. See [identity checks](architecture.md#static-path-resolution).
 - The default limit is 8 MiB. GET reads at most 64 KiB at a time and waits
   for each write. HEAD sends metadata only. The writer closes the handle on
   completion or failure. See [path checks](architecture.md#static-path-resolution).
+
+## Caching and downloads
+
+Static responses include a strong SHA-256 ETag, Last-Modified and
+Cache-Control: no-cache. Clients can store and revalidate files. GET and
+HEAD support If-None-Match, which takes priority over If-Modified-Since.
+Matching requests return 304 without a body.
+
+GET supports a single byte range, including suffix and open-ended ranges.
+A valid range returns 206 or 416 if unsatisfiable. Malformed and multipart
+ranges fall back to the full file. If-Range requires the current strong ETag.

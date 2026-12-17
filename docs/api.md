@@ -58,7 +58,7 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 
 | Field or call | Meaning |
 | --- | --- |
-| `method`, `version` | HTTP method and version string `"1.1"`. |
+| `method`, `version` | HTTP method and version string `"1.1"` or `"1.0"`. Absolute URLs also expose `req.authority`. |
 | `target`, `path` | Original target and encoded path without query. `OPTIONS *` uses a null path. |
 | `rawQuery`, `query` | Raw query without the first question mark, or null if absent, and a `URLSearchParams` instance. |
 | `params`, `route` | Decoded path parameters and matched pattern. Automatic responses have no matched pattern. |
@@ -74,7 +74,7 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 
 Prepare one response. `res.status(code)` selects a final status from 200 to
 599. `res.setHeader(name, value)` sets a string header before preparation.
-Both return `res`. Inspect `res.statusCode` and `res.prepared` for state.
+An explicit Content-Type overrides the body helper default. Both return `res`. Inspect `res.statusCode` and `res.prepared` for state.
 
 | Call | Output |
 | --- | --- |
@@ -84,7 +84,7 @@ Both return `res`. Inspect `res.statusCode` and `res.prepared` for state.
 | `res.binary(buffer, type, options)` | Buffer with a bare media type, default `application/octet-stream`. |
 | `res.empty(options)` | Zero bytes, default status 204. |
 | `res.redirect(path, status)` | Local absolute path starting with a single slash. Supports 301, 302 (default), 303, 307 and 308. |
-| `res.file(handle, length, headers)` | Advanced fixed-length 200 reply. Transfers ownership of an open file handle after successful preparation. See [static files](static-files.md). |
+| `res.file(handle, length, headers, offset)` | Fixed-length reply using the selected status (default 200) and optional byte offset (default zero). Transfers ownership of an open file handle after successful preparation. See [static files](static-files.md). |
 
 Optional `options` accepts `status`, `headers` and `close`. An explicit status
 overrides the selected status. Buffered bodies default to 200. HEAD suppresses

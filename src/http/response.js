@@ -2,7 +2,7 @@ import { serializeResponse } from "./serializer.js";
 
 const MEDIA_TYPE = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
 
-function format(body, type, { status = 200, headers = {}, method, close } = {}) {
+function format(body, type, { status = 200, headers = {}, method, close, contentType = type } = {}) {
   if (!headers || typeof headers !== "object" ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(headers))) {
     throw new TypeError("Expected a plain response headers object");
@@ -12,7 +12,7 @@ function format(body, type, { status = 200, headers = {}, method, close } = {}) 
   }
   return serializeResponse({
     status, method, close, body,
-    headers: type ? { "Content-Type": type, ...headers } : headers,
+    headers: type ? { "Content-Type": contentType, ...headers } : headers,
   });
 }
 
