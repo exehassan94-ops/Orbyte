@@ -36,6 +36,12 @@ Open [the home page](http://127.0.0.1:8080/) or try
 [/users/42](http://127.0.0.1:8080/users/42) for a JSON response.
 By default the server listens on the loopback interface.
 
+## Project architecture
+
+[![Orbyte project architecture diagram](docs/images/orbyte-server-diagram.png)](docs/images/orbyte-server-diagram.png)
+
+[Open the full-size diagram](https://raw.githubusercontent.com/exehassan94-ops/Orbyte/main/docs/images/orbyte-server-diagram.png) · [Read the architecture guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/architecture.md)
+
 ## Static files
 
 Starting with v0.2.0, import `createStaticHandler` from `orbyte-server`.
