@@ -30,9 +30,9 @@ export async function createStaticHandler(root, { maxFileBytes = 8 * 1024 * 1024
   }
   const resolvePath = await createPathResolver(root);
   const base = await resolvePath("/");
-  const matchesAsset = await createAssetCheck(base.path, maxFileBytes);
+  let matchesAsset = await createAssetCheck(base.path, maxFileBytes);
 
-  return async function serveStatic(request, reply) {
+  async function serveStatic(request, reply) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return reply.empty({ status: 405, headers: { Allow: "GET, HEAD" } });
     }
@@ -52,5 +52,12 @@ export async function createStaticHandler(root, { maxFileBytes = 8 * 1024 * 1024
       }
       throw error;
     }
+  }
+
+  // Only an explicit trusted refresh may admit new file identities.
+  // A failed scan leaves the current inventory intact.
+  serveStatic.refresh = async () => {
+    matchesAsset = await createAssetCheck(base.path, maxFileBytes);
   };
+  return serveStatic;
 }

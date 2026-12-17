@@ -35,8 +35,8 @@ transports.
 
 Orbyte closes malformed requests without dispatching subsequent bytes.
 It rejects duplicate or conflicting framing fields and `Connection` tokens
-that name Host, Content-Length or Transfer-Encoding. Any `Expect` field
-receives 417 because interim responses are unsupported. Configure any
+that name Host, Content-Length or Transfer-Encoding. The parser ignores one
+leading CRLF before each request line. Other invalid line endings fail. Configure any
 upstream proxy to reject ambiguous [message framing](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3)
 as well.
 
@@ -374,7 +374,9 @@ Static files use the streaming path described above.
 Malformed requests get an empty 400 response by default. Specific failures
 can produce 413, 414, 431, 501 or 505. Handler exceptions and missing or
 duplicate replies produce an empty 500. The server closes after these errors.
-The listener does not implement interim responses such as 100 Continue.
+For `Expect: 100-continue`, the listener sends 100 after validating framing
+and declared size if a body is pending and no body bytes have arrived.
+Other expectations receive 417. The request deadline continues to run.
 
 ## Client verification
 
@@ -651,10 +653,10 @@ Content-Length and Transfer-Encoding in trailers. Other transfer codings
 and combinations with Content-Length are unsupported.
 
 `maxBodyBytes` applies to the total decoded payload. Orbyte also limits
-framing to 64 KiB per message, including size lines, extensions, delimiters
-and trailers. Each size or trailer line allows 8192 bytes before CRLF.
-At most 100 trailer fields are accepted. These fixed limits can reject
-messages with many tiny chunks even when the decoded payload fits.
+optional size padding, extensions and trailer fields to 64 KiB combined.
+Mandatory hexadecimal digits and chunk delimiters are bounded by payload
+size because each non-final chunk carries at least one byte. Each size or
+trailer line allows 8192 bytes before CRLF. At most 100 trailer fields are accepted.
 See [RFC 9112 section 7.1](https://www.rfc-editor.org/rfc/rfc9112.html#section-7.1).
 
 ## Layer responsibilities

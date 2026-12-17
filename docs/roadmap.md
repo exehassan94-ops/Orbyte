@@ -1,8 +1,8 @@
 # Orbyte roadmap
 
 The twelve [original phases](specification.md#5-development-roadmap) are complete.
-The first public preview was v0.1.0. Version 0.1.1 focuses on developer
-tooling, TypeScript declarations and documentation. See the [changelog](../CHANGELOG.md)
+The first public preview was v0.1.0. Version 0.2.0 adds a public static
+handler, inventory refresh and HTTP 100 Continue. See the [changelog](../CHANGELOG.md)
 for release details. Full HTTP/1.1 compliance has not been established.
 
 | Phases | Delivered |
@@ -22,7 +22,7 @@ feature roadmap. See the [website guide](../playground/README.md) for setup.
 
 Handlers have a [30-second default deadline](configuration.md) and
 receive a cancellation signal. Transport logging failures are isolated.
-[Static assets](static-files.md) are inventoried at startup. Recreate
+[Static assets](static-files.md) are inventoried at startup. Refresh
 the static handler after deploying changes.
 
 Phase 12 adds [release checks](release.md) for large uploads, package

@@ -76,8 +76,6 @@ export class ChunkDecoder {
         continue;
       }
 
-      // Size lines, chunk delimiters and trailers share a framing budget.
-      if (++this.#overhead > 65536) throw new BodyError("CHUNK_METADATA_TOO_LARGE");
       const byte = input[offset++];
       if (!this.#afterCR) {
         if (byte === 13) {
@@ -98,8 +96,12 @@ export class ChunkDecoder {
         this.#state = "size";
       } else if (this.#state === "size") {
         this.#remaining = chunkSize(line, this.#limit - this.#received);
+        // Each non-final chunk consumes at least one body byte. Charge only
+        // optional size padding and extensions against the metadata limit.
+        this.#charge(line.length - this.#remaining.toString(16).length);
         this.#state = this.#remaining ? "data" : "trailers";
       } else if (line) {
+        this.#charge(line.length + 2);
         this.#addTrailer(line);
       } else {
         return {
@@ -110,5 +112,10 @@ export class ChunkDecoder {
       }
     }
     return null;
+  }
+
+  #charge(bytes) {
+    this.#overhead += bytes;
+    if (this.#overhead > 65536) throw new BodyError("CHUNK_METADATA_TOO_LARGE");
   }
 }

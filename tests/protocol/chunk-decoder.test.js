@@ -71,6 +71,7 @@ test("limits decoded bytes across chunks before receiving oversized data", () =>
 
 test("limits framing bytes, individual lines and trailer count", () => {
   rejects("0".repeat(8193), "CHUNK_LINE_TOO_LONG");
+  rejects(("1;key=" + "a".repeat(4096) + "\r\nx\r\n").repeat(16), "CHUNK_METADATA_TOO_LARGE");
   rejects("0\r\n" + "X: a\r\n".repeat(101), "TOO_MANY_TRAILERS");
   rejects("0\r\n" + ("X:" + "a".repeat(8190) + "\r\n").repeat(8), "CHUNK_METADATA_TOO_LARGE");
 });

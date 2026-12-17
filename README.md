@@ -36,6 +36,12 @@ Open [the home page](http://127.0.0.1:8080/) or try
 [/users/42](http://127.0.0.1:8080/users/42) for a JSON response.
 By default the server listens on the loopback interface.
 
+## Static files
+
+Starting with v0.2.0, import `createStaticHandler` from `orbyte-server`.
+See the [static file guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/static-files.md)
+for serving a trusted directory and refreshing it without restarting.
+
 ## TypeScript
 
 Starting with v0.1.1, the package includes declarations for all public
@@ -48,7 +54,7 @@ See the [typed handler example](https://github.com/exehassan94-ops/Orbyte/blob/m
 | --- | --- |
 | Define routes and read requests | [API reference](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md) · [Routing](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md) |
 | Parse JSON, log requests or enable CORS | [Middleware](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/middleware.md) · [JSON endpoint](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/getting-started.md) |
-| Serve files and configure TLS | [Static files](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/static-files.md) · [HTTPS](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/https.md) |
+| Configure TLS | [HTTPS](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/https.md) |
 | Set limits and handle failures | [Configuration](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/configuration.md) · [Errors](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/error-handling.md) · [Troubleshooting](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/troubleshooting.md) |
 | Explore the engine | [Architecture](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/architecture.md) · [Roadmap](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/roadmap.md) |
 

@@ -1,4 +1,4 @@
-import { createServer, cors, json, logger, type Handler } from "orbyte-server";
+import { createServer, createStaticHandler, cors, json, logger, type Handler } from "orbyte-server";
 
 const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
 const trace: Handler = async (req, res, next) => {
@@ -13,6 +13,9 @@ app.post("/items/:id", json({ limit: 512 }), (req, res) => {
   req.signal.throwIfAborted();
   res.status(201).json({ id, data: req.body, page: req.query.get("page") });
 });
+const serve = await createStaticHandler("./public", { maxFileBytes: 1024 });
+await serve.refresh();
+app.use(serve);
 app.notFound((_, res) => res.empty());
 app.onError((error, req, res, next) => {
   if (error instanceof Error) return res.text(error.message);

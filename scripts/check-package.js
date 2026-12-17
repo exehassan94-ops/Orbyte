@@ -44,10 +44,14 @@ try {
   await writeFile(join(cwd, "consumer.mjs"), `
     import assert from "node:assert/strict";
     import * as api from "orbyte-server";
-    assert.deepEqual(Object.keys(api).sort(), ["cors", "createServer", "json", "logger"]);
+    import { mkdir, writeFile } from "node:fs/promises";
+    assert.deepEqual(Object.keys(api).sort(), ["cors", "createServer", "createStaticHandler", "json", "logger"]);
     await assert.rejects(import("orbyte-server/src/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
     const app = api.createServer({ port: 0 });
     app.use(api.logger({ write() {} }), api.cors());
+    await mkdir("public");
+    const serve = await api.createStaticHandler("./public");
+    app.use((req, res, next) => req.path === "/" ? serve(req, res) : next());
     app.post("/echo", api.json(), (req, res) => res.json(req.body));
     const server = await app.listen();
     try {
@@ -57,6 +61,11 @@ try {
       });
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { ok: true });
+      await writeFile("public/index.html", "नमस्ते");
+      await serve.refresh();
+      const home = await fetch("http://127.0.0.1:" + server.address.port + "/");
+      assert.equal(home.headers.get("content-type"), "text/html; charset=utf-8");
+      assert.equal(await home.text(), "नमस्ते");
     } finally {
       await app.close();
     }

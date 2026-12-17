@@ -85,7 +85,7 @@ function Roadmap() {
         <div>
           <span className="label">05 / Roadmap</span>
           <h2>Engine status.</h2>
-          <p>All twelve core phases are complete. <a href="https://www.npmjs.com/package/orbyte-server/v/0.1.1">Orbyte v0.1.1</a> adds TypeScript declarations for all four public exports.</p>
+          <p><a href="https://www.npmjs.com/package/orbyte-server/v/0.2.0">Orbyte v0.2.0</a> lets you serve static files and refresh the file list without restarting your server.</p>
           <a className="text-link" href="https://github.com/exehassan94-ops/Orbyte/issues">
             Report an issue <Icon name="out" />
           </a>
@@ -112,8 +112,12 @@ function Roadmap() {
             <p>Orbyte’s first preview supports Node.js 22 and later. <a href="https://www.npmjs.com/package/orbyte-server/v/0.1.0">View v0.1.0 on npm <Icon name="out" /></a></p>
           </details>
           <details>
-            <summary className="milestone"><span>v0.1.1</span>TypeScript and developer tooling<small>Latest</small></summary>
+            <summary className="milestone"><span>v0.1.1</span>TypeScript and developer tooling<small>Published</small></summary>
             <p>This release fixes <code>npm run dev</code> in the repository, improves npm search keywords and adds a <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/SECURITY.md">security policy</a>. The JavaScript engine is unchanged. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.1.1">Release notes <Icon name="out" /></a></p>
+          </details>
+          <details>
+            <summary className="milestone"><span>v0.2.0</span>Static files and HTTP uploads<small>Latest</small></summary>
+            <p>Use <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/static-files.md">createStaticHandler</a> to serve UTF-8 web assets. This release also supports 100 Continue, fixes small-chunk uploads and logs handler errors on the server. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.2.0">Release notes <Icon name="out" /></a></p>
           </details>
         </div>
       </div>

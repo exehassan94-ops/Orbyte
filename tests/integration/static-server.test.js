@@ -46,8 +46,8 @@ async function fixture(t) {
 test("example assets reach TCP clients byte-for-byte with correct MIME types", async (t) => {
   const request = await serve(t, example);
   for (const [file, type] of [
-    ["index.html", "text/html"], ["styles.css", "text/css"],
-    ["script.js", "text/javascript"], ["orbit.svg", "image/svg+xml"],
+    ["index.html", "text/html; charset=utf-8"], ["styles.css", "text/css; charset=utf-8"],
+    ["script.js", "text/javascript; charset=utf-8"], ["orbit.svg", "image/svg+xml"],
   ]) {
     const response = await request(file === "index.html" ? "/" : "/" + file + "?v=1");
     const bytes = await readFile(join(example, file));

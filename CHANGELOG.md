@@ -1,5 +1,16 @@
 # Orbyte release notes
 
+## 0.2.0
+
+- Accept small chunks up to the decoded upload limit while bounding optional metadata.
+- Support HTTP/1.1 `100 Continue` and one leading CRLF before the request line.
+- Pass unhandled errors to the server logger while keeping client responses generic.
+- Export `createStaticHandler` with a trusted `refresh()` method and declare
+  UTF-8 for HTML, CSS and JavaScript assets.
+
+When upgrading, save text assets as UTF-8 and review log redaction. Server
+loggers now receive error objects that may contain sensitive details.
+
 ## 0.1.1
 
 - Fixed `npm run dev` to start the React playground through Node.js.

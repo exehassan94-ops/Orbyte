@@ -6,13 +6,12 @@ directly. Stop the example with Ctrl+C.
 
 ## Serve a directory alongside a route
 
-The static handler is internal to this checkout. Save this as `assets.mjs`
+Use `orbyte-server` v0.2.0 or later. Save this as `assets.mjs`
 beside `package.json` and run `node assets.mjs`. It uses the example assets
 and adds a health endpoint.
 
 ```js
-import { createServer } from "orbyte-server";
-import { createStaticHandler } from "./src/static/static-server.js";
+import { createServer, createStaticHandler } from "orbyte-server";
 
 const serve = await createStaticHandler("./examples/static-files/public", {
   maxFileBytes: 8 * 1024 * 1024,
@@ -37,8 +36,11 @@ the listener to assets, follow the [standalone example](../examples/static-files
 
 At startup Orbyte scans the public tree and records file identities without
 loading file contents. Use a filesystem with stable file identifiers.
-New, replaced or modified assets can return 404 until you recreate the
-handler or restart the example. Build a fresh handler after each deployment.
+New, replaced or modified assets can return 404 until you call
+`await serve.refresh()` from trusted deployment code after writes finish.
+The handler swaps inventories only after a successful scan. Never expose
+refresh as a public endpoint. Save HTML, CSS and JavaScript as UTF-8 because
+Orbyte declares that charset without converting file bytes.
 The scan needs directory read access and uses memory proportional to the
 number of assets. Keep the tree read-only while serving, including during
 streams. See [identity checks](architecture.md#static-path-resolution).

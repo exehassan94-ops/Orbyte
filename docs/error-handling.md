@@ -21,6 +21,11 @@ visit `/failure` for a JSON 500. Keep stack traces and secrets out of replies.
 
 ## Which handler runs?
 
+For an unhandled failure, Orbyte passes the original error as the second
+argument to the server logger’s `error` method. The default console shows
+the stack for Error objects. Keep logs private and redact sensitive values
+in custom loggers. Clients still receive an empty error response.
+
 - An explicit `res.status(404).empty()` finishes the request directly.
   Automatic routing failures use `app.errorPage(status, render)` when
   registered. `app.notFound` is shorthand for 404. Renderers inherit the

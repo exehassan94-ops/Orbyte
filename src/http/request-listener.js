@@ -3,7 +3,7 @@ import { listenTcp } from "../transport/tcp-server.js";
 import { RequestParser, RequestParseError } from "./parser/request-parser.js";
 
 // Yield only one message at a time so the consumer controls pipelining.
-export async function* readRequests(socket, limits, lifecycle) {
+export async function* readRequests(socket, limits, lifecycle, send = bytes => socket.write(bytes)) {
   const parser = new RequestParser(limits);
   lifecycle?.idle();
   for await (const input of socket.iterator({ destroyOnReturn: false })) {
@@ -12,6 +12,7 @@ export async function* readRequests(socket, limits, lifecycle) {
       if (lifecycle?.expired) return;
       lifecycle?.receiving();
       const result = parser.push(bytes);
+      if (parser.needsContinue) await send(Buffer.from("HTTP/1.1 100 Continue\r\n\r\n"));
       if (!result) break;
       lifecycle?.processing();
       const close = result.request.close;

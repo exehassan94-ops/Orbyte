@@ -45,6 +45,7 @@ export class RequestLineParser {
   #limit;
   #length = 0;
   #closed = false;
+  #skippedEmptyLine = false;
 
   constructor({ maxLineBytes = 8192 } = {}) {
     if (!Number.isSafeInteger(maxLineBytes) || maxLineBytes < 2) {
@@ -61,6 +62,11 @@ export class RequestLineParser {
     for (let i = 0; i < chunk.length; i++) {
       const byte = chunk[i];
       if (this.#length && this.#bytes[this.#length - 1] === 13) {
+        if (byte === 10 && this.#length === 1 && !this.#skippedEmptyLine) {
+          this.#skippedEmptyLine = true;
+          this.#length = 0;
+          continue;
+        }
         this.#closed = true;
         if (byte !== 10) throw new RequestLineError("INVALID_LINE_ENDING");
         const line = this.#bytes.toString("ascii", 0, this.#length - 1);

@@ -37,13 +37,16 @@ test("throwing and rejecting transport loggers cannot interrupt requests or shut
   const calls = [];
   const logger = {
     info(event) { calls.push(event); throw new Error("Unavailable log sink"); },
-    async error(event) { calls.push(event); throw new Error("Unavailable log sink"); },
+    async error(event, error) { calls.push(event, error); throw new Error("Unavailable log sink"); },
   };
   const send = await start(t, { logger }, (app) => {
     app.get("/error", () => { throw new Error("Handler failed"); });
     app.get("/", (_, res) => res.text("ok"));
   });
-  assert.match(await send(get("/error")), /^HTTP\/1\.1 500 /);
+  const wire = await send(get("/error"));
+  assert.match(wire, /^HTTP\/1\.1 500 /);
+  assert.doesNotMatch(wire, /Handler failed/);
+  assert.match(calls.find(value => value instanceof Error).stack, /Error: Handler failed/);
   assert.match(await send(get("/")), /\r\n\r\nok$/);
   assert.ok(calls.includes("[Orbyte] Connected"));
   assert.ok(calls.includes("[Orbyte] Request handler failed"));
@@ -102,7 +105,7 @@ test("static GET and HEAD refuse changed identities until a trusted reload", asy
   await mkdir(root);
   const asset = join(root, "asset.txt");
   await writeFile(asset, "first");
-  let serve = await createStaticHandler(root);
+  const serve = await createStaticHandler(root);
   const send = await start(t, {}, (app) => app.use((req, res) => serve(req, res)));
   assert.match(await send(get("/asset.txt")), /first$/);
   await rename(asset, join(parent, "previous.txt"));
@@ -115,7 +118,8 @@ test("static GET and HEAD refuse changed identities until a trusted reload", asy
       assert.ok(wire.endsWith("\r\n\r\n"));
     }
   }
-  serve = await createStaticHandler(root);
+  await serve.refresh();
+  assert.match(await send(get("/added.txt")), /new$/);
   assert.match(await send(get("/asset.txt")), /other$/);
   await rename(root, join(parent, "previous-root"));
   await mkdir(root);

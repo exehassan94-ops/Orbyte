@@ -155,7 +155,7 @@ export async function listenHttp(options = {}) {
       const send = (bytes) => write(socket, bytes, writeTimeoutMs);
       let served = 0;
       try {
-        for await (const request of readRequests(socket, limits, connection)) {
+        for await (const request of readRequests(socket, limits, connection, send)) {
           if (++served === maxRequestsPerConnection) request.close = true;
           let response;
           try {
@@ -163,7 +163,7 @@ export async function listenHttp(options = {}) {
           } catch (error) {
             if (socket.destroyed) return;
             const timedOut = error instanceof HandlerTimeout;
-            log(logger, "error", timedOut ? "[Orbyte] Handler timed out" : "[Orbyte] Request handler failed");
+            log(logger, "error", timedOut ? "[Orbyte] Handler timed out" : "[Orbyte] Request handler failed", error);
             response = { wire: empty({ status: timedOut ? 503 : 500, close: true }), close: true };
           }
           try {

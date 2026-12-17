@@ -102,6 +102,13 @@ export interface Application {
   close(): Promise<void>;
 }
 
+export interface StaticHandler {
+  (req: Request, res: Response): Promise<void>;
+  /** Rescan a trusted public tree after an asset deployment. */
+  refresh(): Promise<void>;
+}
+
+export function createStaticHandler(root: string, options?: { maxFileBytes?: number }): Promise<StaticHandler>;
 export function createServer(options?: ServerOptions): Application;
 export function json(options?: { limit?: number }): Handler;
 export function logger(options?: {

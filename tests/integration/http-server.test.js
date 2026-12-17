@@ -30,6 +30,43 @@ function normalize(wire) {
   return wire.toString("latin1").replace(/Date: [^\r\n]+\r\n/g, "");
 }
 
+test("one leading CRLF and a waiting Expect client work with both body formats", async t => {
+  const connect = await setup(t, (req, res) => res.text(req.body.toString()));
+  for (const [header, data] of [["Content-Length: 2", "ok"], ["Transfer-Encoding: chunked", "2\r\nok\r\n0\r\n\r\n"]]) {
+    const socket = await connect();
+    socket.write("\r");
+    socket.write("\nPOST / HTTP/1.1\r\nHost: localhost\r\nExpect: 100-Continue\r\nConnection: close\r\n" + header + "\r\n\r\n");
+    let interim = "";
+    while (!interim.includes("\r\n\r\n")) interim += (await once(socket, "data"))[0];
+    assert.equal(interim, "HTTP/1.1 100 Continue\r\n\r\n");
+    socket.pause();
+    socket.write(data);
+    assert.match((await buffer(socket)).toString(), /^HTTP\/1\.1 200 [\s\S]*\r\n\r\nok$/);
+  }
+});
+
+test("an empty body does not trigger Continue and a second blank line is rejected", async t => {
+  const connect = await setup(t, (_, res) => res.empty());
+  const empty = await connect();
+  empty.write("POST / HTTP/1.1\r\nHost: localhost\r\nExpect: 100-continue\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+  assert.match((await buffer(empty)).toString(), /^HTTP\/1\.1 204 /);
+  const repeated = await connect();
+  repeated.write("\r\n\r\n" + last);
+  assert.match((await buffer(repeated)).toString(), /^HTTP\/1\.1 400 /);
+});
+
+test("small chunks fit the full decoded body limit", async t => {
+  const connect = await setup(t, (req, res) => res.text(String(req.body.length)));
+  for (const [size, count] of [["40", 10240], ["0040", 10240], ["40", 16384]]) {
+    const socket = await connect();
+    socket.write("POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" +
+      (size + "\r\n" + "x".repeat(64) + "\r\n").repeat(count) + "0\r\n\r\n");
+    const wire = (await buffer(socket)).toString();
+    assert.match(wire, /^HTTP\/1\.1 200 /);
+    assert.equal(wire.split("\r\n\r\n")[1], String(count * 64));
+  }
+});
+
 test("serializes async pipelined replies in order and stops at client close", async (t) => {
   const seen = [];
   const connect = await setup(t, async (request, reply) => {

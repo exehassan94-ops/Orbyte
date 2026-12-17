@@ -26,7 +26,8 @@ test("invalid requests close the connection before application dispatch", async 
     ["Content-Length : 0", 400],
     ["Content-Length: 9", 413],
     ["X: 1\r\nX: 2\r\nX: 3\r\nX: 4", 431],
-    ["Expect: 100-continue\r\nContent-Length: 1", 417],
+    ["Expect: unsupported\r\nContent-Length: 1", 417],
+    ["Expect: 100-continue\r\nContent-Length: 9", 413],
   ]) {
     const socket = createConnection({ host: address.address, port: address.port });
     socket.setTimeout(3000, () => socket.destroy(new Error("Test deadline")));

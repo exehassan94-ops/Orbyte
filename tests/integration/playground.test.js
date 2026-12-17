@@ -23,9 +23,10 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const roadmap = html.match(/<section[^>]*id="roadmap"[^>]*>([\s\S]*?)<\/section>/)?.[1];
   assert.ok(roadmap);
   assert.match(html, /npm install orbyte-server/);
-  assert.match(roadmap, /v0\.1\.1<\/span>TypeScript and developer tooling<small>Latest/);
-  assert.ok(roadmap.includes("https://www.npmjs.com/package/orbyte-server/v/0.1.1"));
-  assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.1.1"));
+  assert.match(roadmap, /v0\.2\.0<\/span>Static files and HTTP uploads<small>Latest/);
+  assert.ok(roadmap.includes("https://www.npmjs.com/package/orbyte-server/v/0.2.0"));
+  assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.2.0"));
+  assert.equal(roadmap.match(/<small>Latest/g)?.length, 1);
   assert.match(roadmap, /v0\.1\.0<\/span>First public npm release<small>Published<\/small>/);
   assert.ok(roadmap.includes('href="https://www.npmjs.com/package/orbyte-server/v/0.1.0"'));
   assert.doesNotMatch(roadmap, /prepare the first npm release|First public npm release<small>Planned/i);
@@ -47,6 +48,8 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const assets = new Set([...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)]
     .map((match) => match[1]).filter((path) => new URL(path, base).origin === base));
   assert.ok(assets.has("assets/server.svg"));
+  assert.ok(assets.has("assets/brand/mark.svg"));
+  assert.ok(![...assets].some(path => /\.png$/i.test(path)), "Keep source PNGs out of page assets");
   assert.ok(assets.has("LICENSE.txt"));
   assert.ok(assets.has("notices.txt"));
   for (const path of assets) {

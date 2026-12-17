@@ -1,12 +1,13 @@
 # API reference
 
-The ES module `orbyte-server` exports `createServer` and three [middleware
+Orbyte v0.2.0 exports [`createStaticHandler`](static-files.md),
+ `createServer` and three [middleware
 factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 `src/` are internal. See the [quick start](getting-started.md) for a complete app.
 
 ## TypeScript
 
-The v0.1.1 package includes declarations. In a TypeScript project, use
+The package includes declarations. In a TypeScript project, use
 `module: "NodeNext"` and a `.mts` file or a package with `"type": "module"`.
 For Node.js 22, install the compiler and Node types with
 `npm install --save-dev typescript @types/node@22`.

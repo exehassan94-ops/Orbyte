@@ -29,6 +29,7 @@ function shouldClose(headers) {
 }
 
 export class RequestParser {
+  needsContinue = false;
   #options;
   #stage;
   #request;
@@ -49,8 +50,10 @@ export class RequestParser {
 
   // Return at most one request. The caller controls when to consume the remainder.
   push(chunk) {
+    this.needsContinue = false;
     if (this.#closed) throw new RequestParseError(new RequestLineError("PARSER_CLOSED"));
     if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected a Buffer");
+    let waitingForContinue = false;
     try {
       this.#stage ??= new RequestLineParser(this.#options);
       if (this.#stage instanceof RequestLineParser) {
@@ -70,15 +73,22 @@ export class RequestParser {
         if (!section) return null;
         this.#request.headers = section.headers;
         this.#request.close = shouldClose(section.headers);
-        // This engine does not send interim responses. Never wait for a
-        // body while the sender may be waiting for 100 Continue.
-        if (section.headers.has("expect")) throw new HeaderError("UNSUPPORTED_EXPECTATION");
+        const expectations = section.headers.get("expect");
+        if (expectations && !expectations.every(value =>
+          value.split(",").every(item => /^[ \t]*100-continue[ \t]*$/i.test(item)))) {
+          throw new HeaderError("UNSUPPORTED_EXPECTATION");
+        }
         this.#stage = new BodyParser(section.headers, this.#options);
         chunk = section.remainder;
+        // Only signal after validating framing and declared body length.
+        waitingForContinue = !!expectations && !chunk.length;
       }
       // Even an empty remainder completes a zero-length body.
       const result = this.#stage.push(chunk);
-      if (!result) return null;
+      if (!result) {
+        this.needsContinue = waitingForContinue;
+        return null;
+      }
       const request = this.#request;
       request.body = result.body;
       request.trailers = result.trailers ?? new Map();
