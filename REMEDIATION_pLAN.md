@@ -122,11 +122,16 @@ P2 — Medium: API and Operational Reliability
 
 P3 — Quality: Testing, Documentation, and Releases
 
-- [ ] P3.1 — Expand unit, integration, protocol, and security tests.
-- [ ] P3.2 — Ensure README, package.json, and published versions are consistent.
-- [ ] P3.3 — Document supported HTTP behavior and known limitations.
-- [ ] P3.4 — Improve CI/CD checks and automated validation.
-- [ ] P3.5 — Establish repeatable reliability and performance verification.
+- [x] P3.1 — Expand unit, integration, protocol, and security tests.
+  - 128 seeded binary fragmentation and limit cases plus 32 concurrent framing rejections. Four static scan failures on first run did not recur. 20 focused and 242 full passed on rerun.
+- [x] P3.2 — Ensure README, package.json, and published versions are consistent.
+  - Local metadata and live npm latest and origin tag matched v0.2.1. 14 focused and 242 full tests passed.
+- [x] P3.3 — Document supported HTTP behavior and known limitations.
+  - Documented verified defaults, deployment and protocol constraints. 52 focused and 242 full passed.
+- [x] P3.4 — Improve CI/CD checks and automated validation.
+  - Build and metadata checks added to CI, plus high-severity audit gate. Three local audits clean, 14 focused and 242 full passed. Hosted validation pending push.
+- [x] P3.5 — Establish repeatable reliability and performance verification.
+  - Added repeatable soak and 24 parallel TLS handshakes. 20 focused and 243 full passed. Both soak runs drained all connections. See docs/release.md for measured memory and timing. Build, package, strict types and benchmark passed after each P3 item.
 
 ---
 

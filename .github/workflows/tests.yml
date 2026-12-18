@@ -28,6 +28,17 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install website dependencies
         run: npm --prefix playground ci --include=dev --ignore-scripts --no-audit --no-fund
+      - name: Validate release metadata
+        run: npm run check:release
+      - name: Build production website
+        run: npm --prefix playground run build
+      - name: Audit locked dependencies
+        if: matrix.node == 24 && runner.os == 'Linux'
+        shell: bash
+        run: |
+          for project in . playground tests/types; do
+            npm --prefix "$project" audit --include=dev --audit-level=high
+          done
       - name: Run regression tests
         run: npm test
       - name: Verify offline package installation

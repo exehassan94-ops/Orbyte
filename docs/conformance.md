@@ -43,6 +43,27 @@ Selected invalid inputs run both as a single buffer and one byte at a time.
 TCP tests use local ephemeral ports and check raw responses, including
 their end boundaries. They do not depend on external websites.
 
+## Operating limits on the development branch
+
+Orbyte handles HTTP/1.1 and a subset of HTTP/1.0. A connection starts idle,
+reads headers and any body, runs the handler and writes replies in order.
+A slow first reply delays queued requests. By default up to 100 connections
+can run concurrently with no per-connection request count cap.
+
+Requests buffer up to 1 MiB each by default. With [streaming](api.md#streaming-uploads),
+handlers can start after headers and consume bytes while the upload continues.
+Check cancellation before committing application changes. A disconnect cannot
+undo a database write. Set application-specific limits as well as parser limits.
+
+The default idle timer is 15 seconds. Request reading, handler execution and
+response writes have separate 30-second timers. Shutdown allows 5 seconds.
+Timers cannot interrupt synchronous JavaScript. See [configuration](configuration.md).
+
+For public deployments use [TLS](https.md) with a valid certificate (direct
+TLS requires TLS 1.3) or terminate HTTPS at a trusted reverse proxy. Restrict
+direct access to the backend and align proxy body limits and timeouts.
+The server does not supply application authorization or distributed rate limits.
+
 ## Scope and limitations
 
 - Strict single spaces, CRLF, duplicate framing rejection and finite limits

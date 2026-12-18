@@ -1,5 +1,7 @@
 # ORBYTE
 
+Current release **v0.2.1**. This branch also includes [unreleased changes](CHANGELOG.md).
+
 [![npm version](https://img.shields.io/npm/v/orbyte-server?color=B6F500&labelColor=101211)](https://www.npmjs.com/package/orbyte-server)
 [![MIT license](https://img.shields.io/badge/license-MIT-B6F500?labelColor=101211)](https://github.com/exehassan94-ops/Orbyte/blob/main/LICENSE)
 [![Tests](https://github.com/exehassan94-ops/Orbyte/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/exehassan94-ops/Orbyte/actions/workflows/tests.yml)

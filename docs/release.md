@@ -19,6 +19,10 @@ These checks cover the listed versions and environment only.
 
 ## Verify a candidate
 
+Run `npm run check:release` before tagging. After publication, fetch tags and run
+`npm run check:release -- --published` to compare the local and origin tags,
+tagged manifest and npm latest version. This checks metadata, not artifact identity.
+
 1. Follow [installation](installation.md). Record the OS, Node version and
    npm version. Run `npm test` and investigate failures or skipped checks.
    Include the supported minimum Node 22 in compatibility testing.
@@ -42,6 +46,27 @@ These checks cover the listed versions and environment only.
    check verifies the installed license text and MIT identifier. Keep tests,
    examples, benchmark code, keys, environment files and website assets out.
    Verify that the README links to the online guides for archive users.
+
+## Reliability checks on the development branch
+
+Run `npm run test:soak -- 180` on an idle machine. After 20 warmup rounds,
+each round sends 48 parallel keep-alive GETs and one new connection with
+Connection close, then waits 25 ms. The client and server share a process.
+After forced GC, growth of 16 MiB or more in either heap use or ArrayBuffers
+fails the check. Shutdown must leave zero tracked connections.
+
+Windows x64, Node 26.15.0, TCP loopback, default limits. The 60 s and 180 s
+runs completed 1,681 and 5,038 measured rounds respectively. In the longer
+run heap use fell from 8.33 to 7.91 MB and ArrayBuffers rose from 0.28 to
+0.52 MB. RSS rose from 71.6 to 120 MB. Working set samples every 15 seconds
+peaked at 142.5 MB then settled near 120 MB. Longer production workloads
+may differ. RSS is recorded separately from the heap threshold.
+
+`npm test` includes 24 simultaneous trusted TLS handshakes, stalled readers,
+upload limits and graceful shutdown. Run `npm run benchmark` separately.
+With 16 clients and 10,000 requests the final local sample reached 14,190
+requests/s with p95 of 2.932 ms versus 13,356 and 2.734 ms at P2.
+Single runs cannot establish a performance change.
 
 ## Test coverage
 

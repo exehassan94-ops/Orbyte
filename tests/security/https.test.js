@@ -68,6 +68,21 @@ test("HTTPS over the Orbyte HTTP engine", { timeout: 20000 }, async (t) => {
     assert.match((await buffer(socket)).toString(), /^HTTP\/1\.1 200 [\s\S]*\r\n\r\nencrypted$/);
   });
 
+  const handshakes = 24;
+  await t.test("concurrent trusted handshakes complete independent requests", async () => {
+    await Promise.all(Array.from({ length: handshakes }, async () => {
+      const socket = connect(options);
+      try {
+        await once(socket, "secureConnect");
+        assert.ok(socket.authorized);
+        socket.write("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        assert.match((await buffer(socket)).toString(), /^HTTP\/1\.1 200 [\s\S]*\r\n\r\nencrypted$/);
+      } finally {
+        socket.destroy();
+      }
+    }));
+  });
+
   await t.test("an unsupported ALPN offer fails without dispatch or retained sockets", async () => {
     const previous = calls;
     await Promise.all(Array.from({ length: 6 }, async () => {
@@ -126,5 +141,5 @@ test("HTTPS over the Orbyte HTTP engine", { timeout: 20000 }, async (t) => {
     assert.equal(server.activeConnections, 0);
     socket.destroy();
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 1 + handshakes);
 });
