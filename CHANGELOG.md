@@ -1,6 +1,6 @@
 # Orbyte release notes
 
-## Unreleased
+## 0.3.0
 
 - Reject unknown server options and invalid settings at startup. Custom loggers must provide both info and error methods.
 - Guard response commits and limit default error logs to safe diagnostics. Use a trusted custom logger for exception details.

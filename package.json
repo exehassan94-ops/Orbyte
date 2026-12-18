@@ -1,7 +1,18 @@
 {
   "name": "orbyte-server",
-  "version": "0.2.1",
-  "keywords": ["orbyte", "javascript", "web-framework", "http", "http-server", "web-server", "nodejs", "tcp", "routing", "middleware"],
+  "version": "0.3.0",
+  "keywords": [
+    "orbyte",
+    "javascript",
+    "web-framework",
+    "http",
+    "http-server",
+    "web-server",
+    "nodejs",
+    "tcp",
+    "routing",
+    "middleware"
+  ],
   "license": "MIT",
   "author": "A. Obaid",
   "description": "Orbyte is a JavaScript web framework for Node.js with its own HTTP/1.1 server built on TCP sockets.",

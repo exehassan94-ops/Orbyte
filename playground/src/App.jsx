@@ -86,7 +86,7 @@ function Roadmap() {
         <div>
           <span className="label">05 / Roadmap</span>
           <h2>Engine status.</h2>
-          <p><a href="https://www.npmjs.com/package/orbyte-server/v/0.2.1">Orbyte v0.2.1</a> accepts decimal port strings, matches routes by method and supports partial file downloads.</p>
+          <p><a href="https://www.npmjs.com/package/orbyte-server/v/0.3.0">Orbyte v0.3.0</a> adds streaming uploads, operational events and stricter configuration checks.</p>
           <a className="text-link" href="https://github.com/exehassan94-ops/Orbyte/issues">
             Report an issue <Icon name="out" />
           </a>
@@ -121,8 +121,12 @@ function Roadmap() {
             <p>Use <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/static-files.md">createStaticHandler</a> to serve UTF-8 web assets. This release also supports 100 Continue, fixes small-chunk uploads and logs handler errors on the server. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.2.0">Release notes <Icon name="out" /></a></p>
           </details>
           <details>
-            <summary className="milestone"><span>v0.2.1</span>Ports, routing and file downloads<small>Latest</small></summary>
+            <summary className="milestone"><span>v0.2.1</span>Ports, routing and file downloads<small>Published</small></summary>
             <p>Pass <code>process.env.PORT</code> directly to <code>app.listen</code>. This release also improves error handling and adds HTTP/1.0, cache validation and single byte ranges. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.2.1">Release notes <Icon name="out" /></a></p>
+          </details>
+          <details>
+            <summary className="milestone"><span>v0.3.0</span>Streaming uploads and diagnostics<small>Latest</small></summary>
+            <p>Enable <code>streamBodies</code> to read uploads incrementally or use <code>onEvent</code> to monitor requests and timeouts. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.3.0">Release notes <Icon name="out" /></a></p>
           </details>
         </div>
       </div>

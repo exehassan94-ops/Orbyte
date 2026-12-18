@@ -47,7 +47,7 @@ tagged manifest and npm latest version. This checks metadata, not artifact ident
    examples, benchmark code, keys, environment files and website assets out.
    Verify that the README links to the online guides for archive users.
 
-## Reliability checks on the development branch
+## Reliability checks for v0.3.0
 
 Run `npm run test:soak -- 180` on an idle machine. After 20 warmup rounds,
 each round sends 48 parallel keep-alive GETs and one new connection with

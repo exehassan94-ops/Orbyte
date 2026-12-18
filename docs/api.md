@@ -1,13 +1,13 @@
 # API reference
 
-Orbyte v0.2.1 exports [`createStaticHandler`](static-files.md),
+Orbyte v0.3.0 exports [`createStaticHandler`](static-files.md),
  `createServer` and three [middleware
 factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 `src/` are internal. See the [quick start](getting-started.md) for a complete app.
 
 ## TypeScript
 
-The unreleased declarations use TypeScript 5.4 or newer for `NoInfer`.
+The declarations use TypeScript 5.4 or newer for `NoInfer`.
 Literal route paths infer read-only parameters even with middleware.
 For example, `/items/:id` gives the handler a string at `req.params.id`.
 Async iteration over the default binary request stream yields Buffers.

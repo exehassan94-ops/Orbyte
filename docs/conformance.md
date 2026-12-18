@@ -43,7 +43,7 @@ Selected invalid inputs run both as a single buffer and one byte at a time.
 TCP tests use local ephemeral ports and check raw responses, including
 their end boundaries. They do not depend on external websites.
 
-## Operating limits on the development branch
+## Operating limits in v0.3.0
 
 Orbyte handles HTTP/1.1 and a subset of HTTP/1.0. A connection starts idle,
 reads headers and any body, runs the handler and writes replies in order.
