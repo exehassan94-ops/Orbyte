@@ -69,7 +69,8 @@ See the [typed handler example](https://github.com/exehassan94-ops/Orbyte/blob/m
 | Explore the engine | [Architecture](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/architecture.md) · [Roadmap](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/roadmap.md) |
 
 Orbyte is a preview. APIs may change during 0.x development. Full HTTP/1.1
-compliance has not been established. Review request limits and timeouts before
+compliance has not been established. See the [HTTP conformance report](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/conformance.md)
+for tested behavior and limits. Review request limits and timeouts before
 deployment. [Report security issues privately](https://github.com/exehassan94-ops/Orbyte/blob/main/SECURITY.md).
 
 ## Local development

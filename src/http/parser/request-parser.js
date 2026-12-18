@@ -39,6 +39,10 @@ export class RequestParser {
     this.#options = { ...options };
   }
 
+  get readingBody() {
+    return this.#stage instanceof BodyParser;
+  }
+
   #fail(error) {
     this.#closed = true;
     this.#stage = this.#request = undefined;
@@ -79,7 +83,6 @@ export class RequestParser {
         }
         this.#request.close = shouldClose(section.headers) || legacy;
         const expectations = section.headers.get("expect");
-        if (legacy && expectations) throw new HeaderError("UNSUPPORTED_EXPECTATION");
         if (expectations && !expectations.every(value =>
           value.split(",").every(item => /^[ \t]*100-continue[ \t]*$/i.test(item)))) {
           throw new HeaderError("UNSUPPORTED_EXPECTATION");
@@ -87,7 +90,8 @@ export class RequestParser {
         this.#stage = new BodyParser(section.headers, this.#options);
         chunk = section.remainder;
         // Only signal after validating framing and declared body length.
-        waitingForContinue = !!expectations && !chunk.length;
+        // RFC 9110 §10.1.1 requires ignoring 100-continue for HTTP/1.0.
+        waitingForContinue = !legacy && !!expectations && !chunk.length;
       }
       // Even an empty remainder completes a zero-length body.
       const result = this.#stage.push(chunk);
@@ -107,6 +111,7 @@ export class RequestParser {
   }
 
   end() {
+    this.needsContinue = false;
     if (this.#closed) return;
     this.#closed = true;
     try {

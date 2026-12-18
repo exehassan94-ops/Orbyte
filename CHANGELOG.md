@@ -1,5 +1,13 @@
 # Orbyte release notes
 
+## Unreleased
+
+- Add [HTTP conformance tests](docs/conformance.md) for twelve protocol areas.
+- Return 400 for indeterminate transfer lengths and 501 for unsupported CONNECT tunnels.
+- Ignore HTTP/1.0 100-continue and handle later HTTP/1.x minors as 1.1.
+- Enforce [required response headers](docs/api.md#response) for 206, 401, 405 and 407.
+  Reject 426 because the engine cannot negotiate upgrades.
+
 ## 0.2.1
 
 - Accept decimal port strings in `createServer` and `app.listen` while keeping bound ports numeric.

@@ -7,6 +7,31 @@ const fixed = head + "Content-Length: 4\r\n\r\n🌍";
 const chunked = head + "Transfer-Encoding: chunked\r\n\r\n4\r\n🌍\r\n0\r\nX-End: yes\r\n\r\n";
 const next = Buffer.from("GET /??key=%2B HTTP/1.1\r\nHost: localhost\r\n\r\n");
 
+test("EOF retires pending Continue signals for either body framing", () => {
+  for (const field of ["Content-Length: 1", "Transfer-Encoding: chunked"]) {
+    const parser = new RequestParser();
+    assert.equal(parser.push(Buffer.from(head + "Expect: 100-continue\r\n" + field + "\r\n\r\n")), null);
+    assert.equal(parser.needsContinue, true);
+    assert.throws(() => parser.end(), { code: "INCOMPLETE_BODY" });
+    assert.equal(parser.needsContinue, false);
+    parser.end();
+    assert.throws(() => parser.push(next), { code: "PARSER_CLOSED" });
+  }
+});
+
+test("fixed body framing rejects invalid declarations before awaiting content", () => {
+  for (const [value, code] of [
+    ["-1", "INVALID_CONTENT_LENGTH"], ["+1", "INVALID_CONTENT_LENGTH"],
+    ["1, 1", "INVALID_CONTENT_LENGTH"], ["1\r\nContent-Length: 2", "AMBIGUOUS_FRAMING"],
+    ["9007199254740993", "BODY_TOO_LARGE"], ["9".repeat(512), "BODY_TOO_LARGE"],
+  ]) {
+    const parser = new RequestParser();
+    const input = Buffer.from(head + "Content-Length: " + value + "\r\n\r\n");
+    assert.throws(() => parser.push(input), { code });
+    assert.throws(() => parser.push(next), { code: "PARSER_CLOSED" });
+  }
+});
+
 test("all split positions across both body formats preserve the following request", () => {
   for (const message of [fixed, chunked]) {
     const bytes = Buffer.from(message);

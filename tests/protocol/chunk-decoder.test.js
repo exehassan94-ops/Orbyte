@@ -69,6 +69,30 @@ test("limits decoded bytes across chunks before receiving oversized data", () =>
   rejects("1\r\n", "BODY_TOO_LARGE", 0);
 });
 
+test("a single full-size binary chunk ends at its exact byte boundary", () => {
+  const body = Buffer.alloc(1024 * 1024, 0xff);
+  const parser = new BodyParser(headers);
+  assert.equal(parser.push(Buffer.from(body.length.toString(16) + "\r\n")), null);
+  for (let offset = 0; offset < body.length; offset += 8191) {
+    assert.equal(parser.push(body.subarray(offset, offset + 8191)), null);
+  }
+  const result = parser.push(Buffer.concat([Buffer.from("\r\n0\r\n\r\n"), next]));
+  assert.deepEqual(result.body, body);
+  assert.deepEqual(result.remainder, next);
+  rejects("100001\r\n", "BODY_TOO_LARGE", body.length);
+});
+
+test("zero chunk shares the exact metadata budget with trailers", () => {
+  const fields = ("X:" + "a".repeat(8188) + "\r\n").repeat(8);
+  assert.equal(fields.length, 65536);
+  const parse = text => new BodyParser(headers, { maxBodyBytes: 0 }).push(Buffer.from(text));
+  const result = parse("0\r\n" + fields + "\r\n");
+  assert.equal(result.trailers.get("x").length, 8);
+  assert.equal(result.body.length, 0);
+  rejects("00\r\n" + fields + "\r\n", "CHUNK_METADATA_TOO_LARGE");
+  assert.equal(parse("0\r\n" + "X: z\r\n".repeat(100) + "\r\n").trailers.get("x").length, 100);
+});
+
 test("limits framing bytes, individual lines and trailer count", () => {
   rejects("0".repeat(8193), "CHUNK_LINE_TOO_LONG");
   rejects(("1;key=" + "a".repeat(4096) + "\r\nx\r\n").repeat(16), "CHUNK_METADATA_TOO_LARGE");

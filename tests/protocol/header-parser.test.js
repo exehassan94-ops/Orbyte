@@ -72,7 +72,7 @@ test("rejects ambiguous or unsupported framing fields", () => {
   for (const value of ["", "+3", "5, 5", "1e3"]) {
     rejects(host + "Content-Length: " + value + "\r\n\r\n", "INVALID_CONTENT_LENGTH");
   }
-  rejects(host + "Transfer-Encoding: gzip\r\n\r\n", "UNSUPPORTED_TRANSFER_ENCODING");
+  rejects(host + "Transfer-Encoding: gzip\r\n\r\n", "INVALID_TRANSFER_ENCODING");
 });
 
 test("limits include repeated lines and final CRLF", () => {

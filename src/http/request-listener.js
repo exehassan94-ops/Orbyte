@@ -12,6 +12,7 @@ export async function* readRequests(socket, limits, lifecycle, send = bytes => s
       if (lifecycle?.expired) return;
       lifecycle?.receiving();
       const result = parser.push(bytes);
+      if (parser.readingBody) lifecycle?.body();
       if (parser.needsContinue) await send(Buffer.from("HTTP/1.1 100 Continue\r\n\r\n"));
       if (!result) break;
       lifecycle?.processing();

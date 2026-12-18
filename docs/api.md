@@ -60,7 +60,7 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 
 | Field or call | Meaning |
 | --- | --- |
-| `method`, `version` | HTTP method and version string `"1.1"` or `"1.0"`. Absolute URLs also expose `req.authority`. |
+| `method`, `version` | HTTP method and effective version `"1.1"` or `"1.0"`. Higher HTTP/1.x minors use 1.1 semantics. Absolute URLs also expose `req.authority`. |
 | `target`, `path` | Original target and encoded path without query. `OPTIONS *` uses a null path. |
 | `rawQuery`, `query` | Raw query without the first question mark, or null if absent, and a `URLSearchParams` instance. |
 | `params`, `route` | Decoded path parameters and matched pattern. Automatic responses have no matched pattern. |
@@ -98,3 +98,10 @@ Use a plain object for headers. Values are strings, with arrays allowed for
 Orbyte manages Date, Content-Length, Transfer-Encoding, Trailer, Connection,
 Keep-Alive and Upgrade. Duplicate fields across middleware and options fail
 except for Vary, which is combined.
+
+Supply `WWW-Authenticate` for 401, `Allow` for 405 and `Proxy-Authenticate`
+for 407. Orbyte supplies Allow for automatic 405 responses. A single-range
+206 needs `Content-Range`. Multipart byte ranges carry that field in each
+part instead. Applications must supply valid challenges, range values and
+multipart bodies. Protocol upgrades (101 and 426) are unsupported. Invalid
+response preparation throws before writing, so an uncaught error can yield 500.

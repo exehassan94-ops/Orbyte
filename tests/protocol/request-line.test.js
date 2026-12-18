@@ -64,7 +64,7 @@ test("malformed and unsupported inputs fail closed", () => {
     ["GET / HTTP/1.1\n", "INVALID_LINE_ENDING"],
     ["GET / HTTP/1.1\rX", "INVALID_LINE_ENDING"],
     ["GET / HTTP/1.10", "INVALID_VERSION"],
-    ["GET / HTTP/1.2", "UNSUPPORTED_VERSION"],
+    ["GET / HTTP/2.0", "UNSUPPORTED_VERSION"],
     ["GET /#frag HTTP/1.1", "INVALID_TARGET"],
     ["GET /%xy HTTP/1.1", "INVALID_TARGET"],
     ["GET * HTTP/1.1", "INVALID_TARGET"],

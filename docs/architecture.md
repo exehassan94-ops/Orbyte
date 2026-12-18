@@ -378,6 +378,26 @@ For `Expect: 100-continue`, the listener sends 100 after validating framing
 and declared size if a body is pending and no body bytes have arrived.
 Other expectations receive 417. The request deadline continues to run.
 
+### HTTP connection states
+
+TCP tracks sockets before the TLS handshake. HTTP tracking starts when
+the transport hands over a usable socket. A peer reset can close any state.
+
+| State | Next step and cleanup |
+| --- | --- |
+| connected | Enter idle, or close if shutdown has started. |
+| idle | Await first bytes or keep-alive reuse. Idle expiry and shutdown close quietly. |
+| headers | First byte starts the absolute request timer. A complete request goes to processing. An incomplete body enters body. |
+| body | Keep the same deadline across fragments and interim 100 responses. A complete body enters processing. |
+| processing | Retire the read timer. Run one handler with its own deadline and disconnect signal. |
+| writing | Retire read timers even on parse errors. Each write has its own deadline. Failure closes the socket. Success permits the next buffered request, idle or closing. |
+| closing | Stop dispatch and clear read timers. Flush any final reply if possible. Shutdown bounds the wait. |
+| closed | Remove tracking and timers. No transition can restart work. |
+
+Read expiry attempts one 408 and closes. Incomplete input at EOF gets a
+final error when possible. A client finishing its send side after a complete
+request can still read the response. Application work must honor cancellation.
+
 ## Client verification
 
 For the static example, the in-app browser rendered the stylesheet and SVG.
@@ -459,7 +479,8 @@ length to apply the same rules without constructing a complete body Buffer.
 Pass `method: "HEAD"` with the equivalent GET body to advertise its byte
 length while omitting the payload. Informational responses, 204 and 304
 omit Content-Length. Status 205 emits length zero. All require an empty body.
-Status 101 and successful CONNECT responses are unsupported. Unknown integer
+Status 101, 426 and successful CONNECT responses are unsupported. See the
+[response API](api.md#response) for status-specific fields. Unknown integer
 statuses within 100–599 use an empty reason phrase. See
 [RFC 9112 status lines](https://www.rfc-editor.org/rfc/rfc9112.html#section-4)
 and [RFC 9110 Content-Length](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6).
@@ -566,12 +587,14 @@ Call `end()` at EOF to detect truncation. An empty stream closes cleanly.
 Malformed, unsupported or oversized input throws `RequestLineError` with a
 `code`. Discard the parser after a result or error.
 
-Orbyte requires single spaces, CRLF, HTTP/1.1 or HTTP/1.0 and a method matching the
+Orbyte requires single spaces, CRLF, an HTTP/1.x version and a method matching the
 [RFC 9110 token grammar](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2).
 It supports origin-form paths and `OPTIONS *` (null path and query).
 HTTP and HTTPS absolute targets supply the effective Host. Orbyte preserves
-the raw target and routes on its path. CONNECT remains unsupported.
-HTTP/1.0 closes after one response and rejects Transfer-Encoding and Expect.
+the raw target and routes on its path. CONNECT with a valid host and port
+gets 501. Malformed CONNECT targets get 400. Higher HTTP/1.x minor versions
+use HTTP/1.1 semantics. HTTP/1.0 closes after one response, rejects
+Transfer-Encoding and ignores the 100-continue expectation.
 During shutdown, unsent responses include Connection: close. See
 [RFC 9112 section 3](https://www.rfc-editor.org/rfc/rfc9112.html#section-3)
 for the full request-line rules.
@@ -597,7 +620,9 @@ ASCII names, IPv4 and bracketed IPv6, with an optional one-to-five-digit port
 up to 65535. This checks syntax only. Repeated Content-Length or Transfer-Encoding
 fields and combinations of the two are rejected. Content-Length remains a
 decimal string until the body parser checks its size. Only a single chunked
-transfer coding is recognized.
+transfer coding is decoded. Requests without a final chunked coding when
+Transfer-Encoding is present get 400 and close. An unsupported coding
+such as gzip followed by chunked gets 501.
 
 At EOF call `end()` to detect incomplete headers. Discard the parser after a
 result or a `HeaderError`. Its `code` identifies the failure.

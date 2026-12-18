@@ -11,6 +11,7 @@ for release details. Full HTTP/1.1 compliance has not been established.
 | 5–7 | Static file streaming, route matching and middleware |
 | 8–10 | Server configuration, TLS, request limits and performance checks |
 | 11–12 | Developer guides, integration tests and release checks |
+| 13 | [HTTP conformance tests](conformance.md) for twelve areas of request and response handling |
 
 Run commands from the repository root.
 

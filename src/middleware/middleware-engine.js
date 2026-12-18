@@ -15,12 +15,17 @@ export async function runMiddleware(stack, req, res, failure) {
     let failedBeforeReply = false;
     let finished = false;
     function next(error) {
-      if (finished || pending) throw new Error("next() may only be called once during middleware");
-      if (res.prepared) throw new Error("Cannot call next() after preparing a response");
+      if (finished || pending)
+        throw new Error("next() may only be called once during middleware");
+      if (res.prepared)
+        throw new Error("Cannot call next() after preparing a response");
       if (handlingError) pending = dispatch(index + 1, error ?? cause);
-      else pending = error == null ? dispatch(index + 1) : Promise.reject(error);
+      else
+        pending = error == null ? dispatch(index + 1) : Promise.reject(error);
       // Observe rejections immediately, even when the caller omits await.
-      pending.catch(() => { failedBeforeReply = !res.prepared; });
+      pending.catch(() => {
+        failedBeforeReply = !res.prepared;
+      });
       return pending;
     }
 

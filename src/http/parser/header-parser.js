@@ -19,6 +19,22 @@ export function validHost(value) {
   return !host.startsWith(".") && !host.includes("..");
 }
 
+function trimOWS(line, start = 0) {
+  let end = line.length;
+  while (start < end && (line[start] === " " || line[start] === "\t")) start++;
+  while (end > start && (line[end - 1] === " " || line[end - 1] === "\t")) end--;
+  return line.slice(start, end);
+}
+
+function validateTransfer(value) {
+  if (value === undefined || value.toLowerCase() === "chunked") return;
+  const codings = value.toLowerCase().split(",").map(item => trimOWS(item));
+  if (codings.pop() !== "chunked" || codings.some(item => !FIELD_NAME.test(item) || item === "chunked")) {
+    throw new HeaderError("INVALID_TRANSFER_ENCODING");
+  }
+  throw new HeaderError("UNSUPPORTED_TRANSFER_ENCODING");
+}
+
 export function parseFieldLine(line) {
   if (/[\x00-\x08\x0a-\x1f\x7f]/.test(line)) throw new HeaderError("INVALID_BYTE");
   const colon = line.indexOf(":");
@@ -27,11 +43,7 @@ export function parseFieldLine(line) {
   }
   const name = line.slice(0, colon).toLowerCase();
   // Only SP and HTAB are optional whitespace. Preserve opaque high bytes.
-  let start = colon + 1;
-  let end = line.length;
-  while (start < end && (line[start] === " " || line[start] === "\t")) start++;
-  while (end > start && (line[end - 1] === " " || line[end - 1] === "\t")) end--;
-  return { name, value: line.slice(start, end) };
+  return { name, value: trimOWS(line, colon + 1) };
 }
 
 function addField(headers, line) {
@@ -47,9 +59,6 @@ function addField(headers, line) {
     }
     if (name === "content-length" && !/^[0-9]+$/.test(value)) {
       throw new HeaderError("INVALID_CONTENT_LENGTH");
-    }
-    if (name === "transfer-encoding" && value.toLowerCase() !== "chunked") {
-      throw new HeaderError("UNSUPPORTED_TRANSFER_ENCODING");
     }
   }
 
@@ -94,6 +103,8 @@ export class HeaderParser {
         if (byte !== 10) throw new HeaderError("INVALID_LINE_ENDING");
         if (this.#length === 0) {
           if (this.#requireHost && !this.#headers.has("host")) throw new HeaderError("MISSING_HOST");
+          // Resolve conflicting framing fields before classifying unsupported codings.
+          if (this.#requireHost) validateTransfer(this.#headers.get("transfer-encoding")?.[0]);
           return { headers: this.#headers, remainder: chunk.subarray(i + 1) };
         }
         addField(this.#headers, this.#line.toString("latin1", 0, this.#length));

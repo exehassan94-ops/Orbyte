@@ -64,6 +64,23 @@ asynchronous operations. For example, pass `{ signal: req.signal }` to
 `fetch`. Work that ignores cancellation may continue. JavaScript timers
 cannot interrupt synchronous work blocking the event loop.
 
+## Resource budgets
+
+The connection cap includes pending TLS handshakes and clients uploading
+bodies. Both share that pool. There are no independent upload or handshake
+quotas. The initial line, header section and decoded body have separate
+limits. Each chunk must fit the remaining body budget. Chunk size lines
+and trailer lines allow 8192 bytes each before CRLF. At most 100 trailers
+are accepted. Size padding, extensions and trailers share 65536 bytes.
+
+The parser buffers bodies before middleware. At the defaults, 100 full
+1 MiB requests could hold 100 MiB of payload alone. Allow extra memory for
+buffer growth, TLS, headers, JSON, application objects and replies.
+One request runs at a time per connection. Orbyte submits at most 64 KiB
+per response socket write and waits for completion before the next slice.
+Splitting a buffered reply does not renew its write deadline or cap the
+size of the application response in memory. Use files for large downloads.
+
 ## Other options
 
 - `logger` defaults to `console`. Supply an object with `info` and `error`

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { listenHttp } from "../../src/http/http-server.js";
 import { createStaticHandler } from "../../src/static/static-server.js";
 import { mimeType } from "../../src/static/mime-types.js";
+import { listen, message } from "../conformance/wire.js";
 
 const example = fileURLToPath(new URL("../../examples/static-files/public/", import.meta.url));
 
@@ -42,6 +43,42 @@ async function fixture(t) {
   await mkdir(root);
   return root;
 }
+
+test("static responses keep the validated file handle across pathname replacement", async t => {
+  const root = await fixture(t);
+  const path = join(root, "asset.txt");
+  const original = "a".repeat(131073);
+  await writeFile(path, original);
+  const assets = await createStaticHandler(root);
+  let replaced = false;
+  const { exchange } = await listen(t, app => app.use(async (req, res) => {
+    await assets(req, res);
+    // The handler has prepared a file, but the HTTP writer has yet to read it.
+    if (!replaced) {
+      replaced = true;
+      await rename(path, join(root, "..", "previous.txt"));
+      await writeFile(path, "b".repeat(original.length));
+    }
+  }));
+  const first = await exchange(message("GET /asset.txt"));
+  assert.match(first, /^HTTP\/1\.1 200 /);
+  assert.ok(first.slice(first.indexOf("\r\n\r\n") + 4) === original);
+  const second = await exchange(message("GET /asset.txt"));
+  assert.match(second, /^HTTP\/1\.1 404 [\s\S]*\r\n\r\n$/);
+});
+
+test("Unicode names resolve only to the inventoried spelling", async t => {
+  const root = await fixture(t);
+  const name = "café.txt";
+  await writeFile(join(root, name), "public");
+  const request = await serve(t, root);
+  const found = await request("/" + encodeURIComponent(name));
+  assert.equal(found.status, 200);
+  assert.equal(found.body.toString(), "public");
+  const alternate = await request("/" + encodeURIComponent(name.normalize("NFD")));
+  assert.equal(alternate.status, 404);
+  assert.equal(alternate.body.length, 0);
+});
 
 test("example assets reach TCP clients byte-for-byte with correct MIME types", async (t) => {
   const request = await serve(t, example);

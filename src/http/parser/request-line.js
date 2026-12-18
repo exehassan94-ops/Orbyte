@@ -21,13 +21,18 @@ function parseLine(line) {
   if (!/^HTTP\/[0-9]\.[0-9]$/.test(protocol)) {
     throw new RequestLineError("INVALID_VERSION");
   }
-  const version = protocol.slice(5);
-  if (version !== "1.1" && version !== "1.0") throw new RequestLineError("UNSUPPORTED_VERSION");
+  if (!protocol.startsWith("HTTP/1.")) throw new RequestLineError("UNSUPPORTED_VERSION");
+  // RFC 9110 §6.2: use the highest supported minor version for newer 1.x peers.
+  const version = protocol === "HTTP/1.0" ? "1.0" : "1.1";
 
   if (target === "*" && method === "OPTIONS") {
     return { method, target, version, path: null, query: null };
   }
   if (method === "CONNECT") {
+    // A tunnel target must contain an explicit host and port (RFC 9110 §9.3.6).
+    if (!validHost(target) || !/:[0-9]+$/.test(target)) {
+      throw new RequestLineError("INVALID_TARGET");
+    }
     throw new RequestLineError("UNSUPPORTED_TARGET_FORM");
   }
   // Split without URL normalization so static path checks see the original bytes.

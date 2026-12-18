@@ -185,7 +185,8 @@ test("HTTP/1.0 accepts hostless requests and always closes", async t => {
   for (const [headers, expected] of [
     ["Connection: keep-alive\r\n", /^HTTP\/1\.0 200 .*Connection: close\r\n\r\n1\.0$/s],
     ["Transfer-Encoding: chunked\r\n", /^HTTP\/1\.1 400/],
-    ["Expect: 100-continue\r\n", /^HTTP\/1\.1 417/],
+    ["Expect: 100-continue\r\n", /^HTTP\/1\.0 200 .*Connection: close\r\n\r\n1\.0$/s],
+    ["Expect: other\r\n", /^HTTP\/1\.1 417/],
   ]) {
     const socket = connect();
     socket.write("GET / HTTP/1.0\r\n" + headers + "\r\n");

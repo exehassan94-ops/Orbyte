@@ -1,0 +1,149 @@
+Orbyte HTTP Server — Remediation Plan
+
+Purpose
+
+This document tracks the security, correctness, performance, and reliability improvements required for Orbyte.
+
+Codex must review the existing implementation before making changes. Every issue must be investigated, fixed individually, and verified with regression tests.
+
+Do not assume an issue exists until the source code has been inspected.
+
+## Baseline before P0.1
+
+- Local Windows x64, Node 26.15.0, npm 11.21.3. Orbyte 0.2.1 at ce52d3f plus working changes. Node >=22, CI matrix 22/24/26 on Linux and Windows. No root tsconfig. The package checker invokes strict tsc directly.
+- Existing edits in CHANGELOG, README, package.json, docs/{api,architecture,roadmap}, src/core/config.js, src/http/{http-server,serializer,parser/{header-parser,request-line,request-parser}}, all four middleware files and tests/{integration/features,protocol/{header-parser,request-line}}. Untracked before starting: this checklist, docs/conformance.md and tests/conformance/. Preserved. Existing git diff --check warning at src/core/config.js:15 (trailing whitespace).
+- Lockfile installs at root, playground and tests/types succeeded. npm test passed 201, failed 0, skipped 0. No coverage percentage configured. Website build and npm run test:types (including offline install, consumer and strict compilation) passed.
+- npm run benchmark, 16 persistent loopback clients, 10,000 measured GETs per engine after warmup. Orbyte 13,264 requests/s, p95 2.976 ms. Node HTTP reference 26,238 requests/s, p95 1.948 ms. Single samples are variable and do not measure uploads or demonstrate production capacity.
+
+## Initial findings
+
+- **CONFIRMED** src/http/parser/request-parser.js RequestParser.end leaves needsContinue true when EOF follows an Expect header without the declared body. The listener checks after push only. No extra wire reply observed.
+- **NOT APPLICABLE** Missing length guards. HeaderParser.addField rejects repeated or competing framing, BodyParser.requestLength checks decimal syntax, safe range and configured size. BodyParser.push returns unused bytes. RequestParser.#fail prevents reuse and listenHttp closes on parse errors.
+- **CONFIRMED** RequestParser.push waits for the complete BodyParser or ChunkDecoder result before src/http/request-listener.js readRequests yields. src/core/server.js dispatch resolves routes then runs middleware. src/middleware/built-in/json.js json applies a separate limit after buffering. Memory scales with concurrent bodies. Track under P1.1.
+- **CONFIRMED** src/http/connection-lifecycle.js createLifecycle shares one absolute read deadline and tracks idle peers. src/http/http-server.js respond and write separately handle handler cancellation and individual writes. No separate aggregate response budget. A slow response holds later requests on that socket.
+- **NOT APPLICABLE** Missing connection tracking or TLS timeout. src/transport/tcp-server.js listenTcp counts sockets before TLS, removes on close and bounds shutdown. src/security/tls-server.js createTlsServer requires TLS 1.3 and configures handshake expiry.
+- **SUSPECTED** Cleanup races between timeouts, writes and closure need explicit lifecycle checks. No leak established. Static serving validates opened file identity before src/static/file-stream.js streamFile reads. A writable tree changing during reads remains outside the trusted immutable deployment model.
+
+## Validation log
+
+Each row uses targeted tests plus tests/performance/reliability.test.js, npm test (including security and integration), npm --prefix playground run build, npm run test:types and npm run benchmark. Rates refer to Orbyte and p95 is in milliseconds.
+
+- **P0.1 VERIFIED** Cleared pending Continue on end in src/http/parser/request-parser.js. tests/protocol/request-parser.test.js covers EOF for both body modes, invalid, conflicting and oversized lengths, and closed parser reuse. Existing guards retained. Focused 18, full 203 passed. Build, package, types passed. 12,413 req/s, p95 3.090. Reviewed against starting tree. No public API change.
+
+- **P0.2 VERIFIED** No runtime gap observed in HeaderParser.addField, RequestParser.#fail or listenHttp. Added tests/security/request-smuggling.test.js for ambiguous fields, whitespace, malformed chunks, residual data and independent peers. Focused 8, full 205 passed. Build, package, types passed. 12,980 req/s, p95 2.998. Test-only diff reviewed. No proxy equivalence claim.
+
+- **P0.3 VERIFIED** No partition-dependent result observed in RequestParser.push/end. Added tests/protocol/fragmentation.test.js with 128 reproducible mixed binary pipelines and all truncated prefixes of a chunked fixture. Focused 11, full 207 passed. Build, package, types passed. 12,447 req/s, p95 3.076. Test-only diff reviewed. Finite samples do not prove all partitions.
+
+- **P0.4 VERIFIED** ChunkDecoder.push, #charge and #addTrailer already bound decoded data, lines, metadata and count. Extended tests/protocol/chunk-decoder.test.js for a fragmented 1 MiB chunk and exact 64 KiB / 100-field trailer boundaries. Focused 27, full 209 passed. Build, package, types passed. 10,497 req/s, p95 3.846. Test-only diff reviewed. Benchmark variation without engine changes limits comparisons.
+
+- **P0.5 VERIFIED** CONFIRMED read timer remained armed while listenHttp flushed a parse error. src/http/connection-lifecycle.js now tracks explicit states, src/http/parser/request-parser.js and src/http/request-listener.js identify partial bodies. src/http/http-server.js retires read timers before final writes and settles write cleanup once on callback, close, throw or deadline. tests/integration/connection-lifecycle.test.js covers deadline retirement, terminal cleanup and 12 client resets. Focused 43, full 211 passed. Build, package, types passed. 11,956 req/s, p95 3.205. Internal changes reviewed. Application cancellation remains cooperative.
+
+- **P0.6 VERIFIED** Serial readRequests and listenHttp already isolate pipelines. Extended tests/conformance/07-pipeline.test.js with a gated handler, independent peer and handler-directed close. Focused 27, full 212 passed. Build, package, types passed. 2,767 req/s, p95 13.123, repeat 4,856 / 5.611. Both engines slowed with no runtime changes since P0.5. Performance attribution needs controlled measurements. Reviewed test and docs/architecture.md state table. No API changes.
+
+- **P0.7 VERIFIED** CONFIRMED src/http/http-server.js write queued an entire buffered reply. It now submits at most 64 KiB at once under one deadline. tests/performance/reliability.test.js covers byte accuracy, a stalled reader and connection release. Focused 36, full 214 passed. Build, package, types passed. 2,096 req/s, p95 23.424. Alternating isolated comparisons using reconstructed pre-P0 code and current code gave before 3,120 and 1,564 versus after 4,891 and 8,378 req/s. Too variable for performance claims. Reviewed. No new configuration. See docs/configuration.md for shared caps and memory limitations.
+
+- **P0.8 PARTIAL** Windows x64 only. src/security/path-validator.js createPathResolver and createAssetCheck enforce path and inventory identity. src/static/static-server.js sendAsset validates the opened handle. tests/integration/static-server.test.js now checks Unicode spellings and pathname replacement after validation using a real open handle. Focused 36, full 216 passed. Build, package, types passed. 12,162 req/s, p95 3.172. Test-only diff reviewed. Keep assets read-only during streams. Linux still requires CI or another host (no local WSL or Docker). No claim of safety for concurrently writable roots.
+
+### Reproduction and remaining gate
+
+From the root, use npm ci with --ignore-scripts in the root, playground and tests/types. Run node --test --test-concurrency=2 with the files below plus tests/performance/reliability.test.js. Then run the four validation commands above. Paths below are relative to tests/ and use the .test.js suffix.
+
+| Step | Additional focused suites |
+| --- | --- |
+| P0.1 | protocol/request-parser, conformance/03-framing, protocol/body-parser |
+| P0.2 | security/request-smuggling, security/request-validation, conformance/03-framing |
+| P0.3 | protocol/fragmentation, protocol/request-parser |
+| P0.4 | protocol/chunk-decoder, conformance/04-chunks, conformance/10-eof, integration/http-server |
+| P0.5 | integration/connection-lifecycle, integration/features, security/hardening, security/https, integration/tcp-server, integration/file-stream |
+| P0.6 | conformance/07-pipeline, integration/routing, integration/request-listener, integration/http-server |
+| P0.7 | unit/config, integration/features, integration/large-body, security/https, integration/file-stream |
+| P0.8 | security/path-validator, security/hardening, integration/static-server, integration/file-stream |
+
+Final Windows result was 216 passed, 0 failed, 0 skipped. No dependency or public API additions in P0. See docs/conformance.md for historical Phase 13 counts. The checklist and reports were updated after validation. Run the existing GitHub Actions matrix on this revision before marking P0.8 verified. P1 through P3 remain pending.
+
+Progress Rules
+
+- [ ] Work on one issue at a time.
+- [ ] Investigate the root cause before changing code.
+- [ ] Add regression tests for every confirmed issue.
+- [ ] Run aggressive tests after every implementation.
+- [ ] Run the existing test suite after every change.
+- [ ] Preserve existing APIs and functionality unless a change is necessary.
+- [ ] Never remove or weaken tests to make them pass.
+- [ ] Record implementation details and test results.
+- [ ] Do not move to the next issue until the current issue is verified.
+
+---
+
+P0 — Critical: HTTP Correctness and Security
+
+- [x] P0.1 — Correct HTTP request framing and Content-Length handling.
+- [x] P0.2 — Prevent HTTP request smuggling vulnerabilities.
+- [x] P0.3 — Handle arbitrary TCP packet fragmentation correctly.
+- [x] P0.4 — Correctly implement chunked transfer encoding and trailers.
+- [x] P0.5 — Ensure reliable connection lifecycle management and cleanup.
+- [x] P0.6 — Ensure HTTP pipelining preserves response order.
+- [x] P0.7 — Enforce request, header, body, and connection resource limits.
+- [ ] P0.8 — Secure static file serving against path traversal and related filesystem attacks.
+
+P1 — High: Reliability and Networking
+
+- [ ] P1.1 — Implement bounded-memory request-body streaming.
+- [ ] P1.2 — Handle socket backpressure correctly.
+- [ ] P1.3 — Implement appropriate request, header, body, and idle timeouts.
+- [ ] P1.4 — Handle client disconnects and request cancellation safely.
+- [ ] P1.5 — Implement graceful server shutdown.
+- [ ] P1.6 — Review and harden TLS configuration.
+- [ ] P1.7 — Prevent blocking operations from degrading the event loop.
+
+P2 — Medium: API and Operational Reliability
+
+- [ ] P2.1 — Prevent invalid or duplicate response commits.
+- [ ] P2.2 — Standardize error handling and HTTP error responses.
+- [ ] P2.3 — Validate server configuration and reject invalid options.
+- [ ] P2.4 — Improve logging and operational observability.
+- [ ] P2.5 — Review and improve TypeScript declarations.
+- [ ] P2.6 — Improve internal architecture and separation of responsibilities.
+
+P3 — Quality: Testing, Documentation, and Releases
+
+- [ ] P3.1 — Expand unit, integration, protocol, and security tests.
+- [ ] P3.2 — Ensure README, package.json, and published versions are consistent.
+- [ ] P3.3 — Document supported HTTP behavior and known limitations.
+- [ ] P3.4 — Improve CI/CD checks and automated validation.
+- [ ] P3.5 — Establish repeatable reliability and performance verification.
+
+---
+
+Issue Tracking
+
+For every completed or investigated issue, record:
+
+Field| Details
+Issue ID| Example: P0.1
+Status| Not investigated / Confirmed / Fixed / Verified / Not applicable
+Root cause| What caused the problem
+Files changed| Files modified
+Tests added| Regression tests created
+Tests executed| Commands and results
+Compatibility| Whether existing functionality was preserved
+Remaining risks| Anything not fully resolved
+
+Completion Criteria
+
+An issue can only be marked Verified when:
+
+1. The root cause has been identified.
+2. The implementation has been completed.
+3. Regression tests have been added.
+4. Relevant aggressive tests pass.
+5. The full existing test suite passes, or any pre-existing failures are documented.
+6. Type checking and build checks pass where applicable.
+7. Existing functionality has been checked for regressions.
+8. The final code diff has been reviewed.
+
+Final Goal
+
+Make Orbyte a secure, standards-conscious, reliable, maintainable HTTP/1.1 server with predictable resource usage and thoroughly tested behavior.
+
+Do not claim full HTTP/1.1 compliance or production readiness without sufficient implementation evidence and protocol testing.

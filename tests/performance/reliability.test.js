@@ -28,6 +28,45 @@ test("fragmented lines grow up to exact limits and preserve the next request", (
 
 const get = "GET / HTTP/1.1\r\nHost: local\r\n\r\n";
 
+test("large buffered writes preserve binary boundaries and the next reply", async t => {
+  const data = Buffer.alloc(4 * 65536 + 37);
+  for (let i = 0; i < data.length; i++) data[i] = i % 251;
+  const connect = await start(t, {
+    onRequest(req, res) {
+      if (req.path === "/") return res.binary(data);
+      res.text("done", { close: true });
+    },
+  });
+  const socket = connect();
+  socket.write(get + get.replace("GET / ", "GET /next "));
+  const wire = await buffer(socket);
+  const startBody = wire.indexOf("\r\n\r\n") + 4;
+  assert.ok(startBody > 3);
+  assert.ok(wire.subarray(0, startBody).includes("Content-Length: " + data.length + "\r\n"));
+  assert.deepEqual(wire.subarray(startBody, startBody + data.length), data);
+  assert.match(wire.subarray(startBody + data.length).toString(), /^HTTP\/1\.1 200 .*done$/s);
+});
+
+test("a stalled buffered response expires without running the queued handler", { timeout: 8000 }, async t => {
+  const calls = [];
+  const server = await listenHttp({
+    port: 0, writeTimeoutMs: 150, shutdownTimeoutMs: 200, logger: { info() {}, error() {} },
+    onRequest(req, res) {
+      calls.push(req.path);
+      if (req.path === "/") return res.binary(Buffer.alloc(16 * 1024 * 1024));
+      res.empty();
+    },
+  });
+  t.after(() => server.close());
+  const peer = createConnection({ host: server.address.address, port: server.address.port });
+  t.after(() => peer.destroy());
+  peer.on("error", error => assert.equal(error.code, "ECONNRESET"));
+  peer.write(get + get.replace("GET / ", "GET /unused "));
+  for (let i = 0; i < 150 && (!calls.length || server.activeConnections); i++) await delay(25);
+  assert.deepEqual(calls, ["/"]);
+  assert.equal(server.activeConnections, 0);
+});
+
 async function start(t, options) {
   const server = await listenHttp({
     port: 0, shutdownTimeoutMs: 200, logger: { info() {}, error() {} }, ...options,

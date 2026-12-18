@@ -3,7 +3,8 @@ import { constants } from "node:buffer";
 function integer(value, source, fallback, min, max = Number.MAX_SAFE_INTEGER) {
   if (value === undefined) {
     if (source === undefined) return fallback;
-    if (!/^\d+$/.test(source)) throw new RangeError("Expected an unsigned decimal environment value");
+    if (!/^\d+$/.test(source))
+      throw new RangeError("Expected an unsigned decimal environment value");
     value = Number(source);
   }
   if (!Number.isSafeInteger(value) || value < min || value > max) {
@@ -22,26 +23,87 @@ export function resolveConfig(options = {}) {
     throw new TypeError("Expected a limits object");
   }
   const host = config.host ?? source.ORBYTE_HOST ?? "127.0.0.1";
-  if (typeof host !== "string" || !host.trim()) throw new TypeError("Invalid host");
-  const port = typeof config.port === "string" && /^\d+$/.test(config.port)
-    ? Number(config.port) : config.port;
+  if (typeof host !== "string" || !host.trim())
+    throw new TypeError("Invalid host");
+  const port =
+    typeof config.port === "string" && /^\d+$/.test(config.port)
+      ? Number(config.port)
+      : config.port;
   const timerMax = 2 ** 31 - 1;
   return {
     ...config,
     host,
     port: integer(port, source.ORBYTE_PORT, 8080, 0, 65535),
-    maxConnections: integer(config.maxConnections, source.ORBYTE_MAX_CONNECTIONS, 100, 1),
-    maxRequestsPerConnection: integer(config.maxRequestsPerConnection, source.ORBYTE_MAX_REQUESTS_PER_CONNECTION, 0, 0),
-    writeTimeoutMs: integer(config.writeTimeoutMs, source.ORBYTE_WRITE_TIMEOUT_MS, 30000, 0, timerMax),
-    shutdownTimeoutMs: integer(config.shutdownTimeoutMs, source.ORBYTE_SHUTDOWN_TIMEOUT_MS, 5000, 0, timerMax),
-    requestTimeoutMs: integer(config.requestTimeoutMs, source.ORBYTE_REQUEST_TIMEOUT_MS, 30000, 0, timerMax),
-    handlerTimeoutMs: integer(config.handlerTimeoutMs, source.ORBYTE_HANDLER_TIMEOUT_MS, 30000, 0, timerMax),
-    idleTimeoutMs: integer(config.idleTimeoutMs, source.ORBYTE_IDLE_TIMEOUT_MS, 15000, 0, timerMax),
+    maxConnections: integer(
+      config.maxConnections,
+      source.ORBYTE_MAX_CONNECTIONS,
+      100,
+      1,
+    ),
+    maxRequestsPerConnection: integer(
+      config.maxRequestsPerConnection,
+      source.ORBYTE_MAX_REQUESTS_PER_CONNECTION,
+      0,
+      0,
+    ),
+    writeTimeoutMs: integer(
+      config.writeTimeoutMs,
+      source.ORBYTE_WRITE_TIMEOUT_MS,
+      30000,
+      0,
+      timerMax,
+    ),
+    shutdownTimeoutMs: integer(
+      config.shutdownTimeoutMs,
+      source.ORBYTE_SHUTDOWN_TIMEOUT_MS,
+      5000,
+      0,
+      timerMax,
+    ),
+    requestTimeoutMs: integer(
+      config.requestTimeoutMs,
+      source.ORBYTE_REQUEST_TIMEOUT_MS,
+      30000,
+      0,
+      timerMax,
+    ),
+    handlerTimeoutMs: integer(
+      config.handlerTimeoutMs,
+      source.ORBYTE_HANDLER_TIMEOUT_MS,
+      30000,
+      0,
+      timerMax,
+    ),
+    idleTimeoutMs: integer(
+      config.idleTimeoutMs,
+      source.ORBYTE_IDLE_TIMEOUT_MS,
+      15000,
+      0,
+      timerMax,
+    ),
     limits: {
-      maxLineBytes: integer(limits.maxLineBytes, source.ORBYTE_MAX_LINE_BYTES, 8192, 2, constants.MAX_LENGTH),
-      maxHeaderBytes: integer(limits.maxHeaderBytes, source.ORBYTE_MAX_HEADER_BYTES, 16384, 2, constants.MAX_LENGTH),
+      maxLineBytes: integer(
+        limits.maxLineBytes,
+        source.ORBYTE_MAX_LINE_BYTES,
+        8192,
+        2,
+        constants.MAX_LENGTH,
+      ),
+      maxHeaderBytes: integer(
+        limits.maxHeaderBytes,
+        source.ORBYTE_MAX_HEADER_BYTES,
+        16384,
+        2,
+        constants.MAX_LENGTH,
+      ),
       maxFields: integer(limits.maxFields, source.ORBYTE_MAX_FIELDS, 100, 1),
-      maxBodyBytes: integer(limits.maxBodyBytes, source.ORBYTE_MAX_BODY_BYTES, 1048576, 0, constants.MAX_LENGTH),
+      maxBodyBytes: integer(
+        limits.maxBodyBytes,
+        source.ORBYTE_MAX_BODY_BYTES,
+        1048576,
+        0,
+        constants.MAX_LENGTH,
+      ),
     },
   };
 }

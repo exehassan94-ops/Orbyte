@@ -19,6 +19,7 @@ function errorStatus(code) {
     case "UNSUPPORTED_EXPECTATION": return 417;
     case "HEADERS_TOO_LARGE":
     case "TOO_MANY_FIELDS": return 431;
+    case "UNSUPPORTED_TARGET_FORM":
     case "UNSUPPORTED_TRANSFER_ENCODING": return 501;
     case "UNSUPPORTED_VERSION": return 505;
     default: return 400;
@@ -135,22 +136,48 @@ async function respond(handler, request, socket, timeoutMs) {
   }
 }
 
-// Waiting for the write callback bounds outstanding writes to one per socket.
+const MAX_WRITE_BYTES = 64 * 1024;
+
+// One deadline covers all slices of a buffered write, even for slow readers.
 function write(socket, wire, timeoutMs) {
   return new Promise((resolve, reject) => {
     let deadline;
-    socket.write(wire, (error) => {
+    let settled = false;
+    function finish(error) {
+      if (settled) return;
+      settled = true;
       clearTimeout(deadline);
+      socket.off("close", disconnected);
       if (error) reject(error);
       else resolve();
-    });
+    }
+    function disconnected() {
+      finish(new Error("Client disconnected during write"));
+    }
+    if (socket.destroyed) return disconnected();
+    socket.once("close", disconnected);
     if (timeoutMs) {
       deadline = setTimeout(() => {
         // A partial response cannot be replaced with another HTTP status.
+        finish(new Error("Response write timed out"));
         socket.destroy();
-        reject(new Error("Response write timed out"));
       }, timeoutMs);
     }
+    let offset = 0;
+    function writeNext(error) {
+      if (settled) return;
+      if (error || offset === wire.length) return finish(error);
+      if (socket.destroyed) return disconnected();
+      const start = offset;
+      offset = Math.min(start + MAX_WRITE_BYTES, wire.length);
+      try {
+        const part = start === 0 && offset === wire.length ? wire : wire.subarray(start, offset);
+        socket.write(part, offset === wire.length ? finish : writeNext);
+      } catch (failure) {
+        finish(failure);
+      }
+    }
+    writeNext();
   });
 }
 
@@ -184,6 +211,7 @@ export async function listenHttp(options = {}) {
           }
           try {
             if (socket.destroyed) return;
+            connection.writing();
             if (legacy) response.wire.write("HTTP/1.0", 0, "ascii");
             // Shutdown can begin after the handler has prepared the response.
             if (connection.draining && !response.close) {
@@ -204,9 +232,10 @@ export async function listenHttp(options = {}) {
         }
       } catch (error) {
         if (!(error instanceof RequestParseError) || socket.destroyed) throw error;
+        connection.writing();
         await send(empty({ status: errorStatus(error.code), close: true }));
       } finally {
-        connection.clear();
+        connection.closing();
       }
       // Flush the final response even when the client already sent FIN.
       if (!socket.destroyed) socket.destroySoon();

@@ -5,13 +5,15 @@ const MANAGED = new Set([
   "date", "content-length", "transfer-encoding", "trailer", "connection", "keep-alive", "upgrade",
 ]);
 
-function appendHeaders(lines, headers) {
+function appendHeaders(lines, headers, status) {
   if (!headers || typeof headers !== "object" ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(headers))) {
     throw new TypeError("Expected a plain response headers object");
   }
 
   const seen = new Set();
+  let multipart = false;
+  const required = status === 401 ? "www-authenticate" : status === 407 ? "proxy-authenticate" : null;
   for (const [name, value] of Object.entries(headers)) {
     if (!TOKEN.test(name)) throw new TypeError("Invalid response header name");
     const key = name.toLowerCase();
@@ -26,7 +28,15 @@ function appendHeaders(lines, headers) {
         throw new TypeError("Invalid response header value for " + name);
       }
       lines.push(name + ": " + item);
+      if (key === required && !item.trim()) throw new TypeError("Empty authentication challenge");
+      if (key === "content-type") multipart = /^multipart\/byteranges\s*;/i.test(item);
+      if (key === "content-range" && !item.trim()) throw new TypeError("Empty Content-Range");
     }
+  }
+  if (required && !seen.has(required)) throw new TypeError(status + " requires " + required);
+  if (status === 405 && !seen.has("allow")) throw new TypeError("405 requires Allow");
+  if (status === 206 && multipart === seen.has("content-range")) {
+    throw new TypeError("206 requires Content-Range only for a single range");
   }
 }
 
@@ -44,7 +54,7 @@ export function serializeHead({
   if (typeof method !== "string" || !TOKEN.test(method)) throw new TypeError("Invalid method");
   if (typeof close !== "boolean") throw new TypeError("Expected a boolean close flag");
   if (!Number.isSafeInteger(length) || length < 0) throw new RangeError("Invalid byte length");
-  if (status === 101 || (method === "CONNECT" && status >= 200 && status < 300)) {
+  if (status === 101 || status === 426 || (method === "CONNECT" && status >= 200 && status < 300)) {
     throw new RangeError("Protocol switching and tunnels are unsupported");
   }
 
@@ -55,7 +65,7 @@ export function serializeHead({
 
   const lines = ["HTTP/1.1 " + status + " " + (STATUS_CODES[status] ?? "")];
   lines.push("Date: " + new Date().toUTCString());
-  appendHeaders(lines, headers);
+  appendHeaders(lines, headers, status);
   if (!omitLength) lines.push("Content-Length: " + length);
   if (close) lines.push("Connection: close");
 
