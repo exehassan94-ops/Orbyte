@@ -21,10 +21,14 @@ visit `/failure` for a JSON 500. Keep stack traces and secrets out of replies.
 
 ## Which handler runs?
 
-For an unhandled failure, Orbyte passes the original error as the second
-argument to the server logger’s `error` method. The default console shows
-the stack for Error objects. Keep logs private and redact sensitive values
-in custom loggers. Clients still receive an empty error response.
+Default console diagnostics use HANDLER_FAILED or HANDLER_TIMEOUT without
+the exception text. To debug, supply a private logger. Its `error` method
+receives the message, original exception and code for handler failures.
+Redact sensitive values before logging. The client receives an empty final
+error response. An application exception cannot select a parser status
+through its `code`. TLS file and credential errors use TLS_READ_FAILED
+and TLS_INVALID. Listener diagnostics distinguish SOCKET_ERROR,
+LISTENER_ERROR and SHUTDOWN_FAILED. Native startup errors retain their codes.
 
 - An explicit `res.status(404).empty()` finishes the request directly.
   Automatic routing failures use `app.errorPage(status, render)` when

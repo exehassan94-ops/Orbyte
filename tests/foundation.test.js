@@ -78,6 +78,11 @@ test("only the versioned Orbyte engine is publishable", async () => {
   assert.equal(JSON.parse(await readFile(site, "utf8")).private, true);
 });
 
+test("internal transport and reply helpers stay outside the public API", async () => {
+  const api = await import("orbyte-server");
+  assert.deepEqual(Object.keys(api).sort(), ["cors", "createServer", "createStaticHandler", "json", "logger"]);
+});
+
 test("the engine has no external runtime dependencies", () => {
   for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
     assert.deepEqual(Object.keys(manifest[field] ?? {}), [], field);

@@ -4,7 +4,30 @@ import type { AddressInfo } from "node:net";
 import type { Readable } from "node:stream";
 import type { URLSearchParams } from "node:url";
 
+export type ServerEvent =
+  | { type: "connected"; active: number }
+  | { type: "disconnected"; active: number; hadError: boolean }
+  | { type: "request" | "tls-error" }
+  | { type: "parse-error"; status: number }
+  | { type: "response"; status: number; durationMs: number }
+  | { type: "timeout"; phase: "idle" | "headers" | "body" | "handler" | "write" }
+  | { type: "backpressure"; bytes: number };
+
+export interface RequestLimits {
+  maxLineBytes?: number;
+  maxHeaderBytes?: number;
+  maxFields?: number;
+  maxBodyBytes?: number;
+}
+
+export interface TlsOptions {
+  certFile: string;
+  keyFile: string;
+  handshakeTimeoutMs?: number;
+}
+
 export interface ServerOptions {
+  onEvent?: (event: Readonly<ServerEvent>) => void | Promise<void>;
   streamBodies?: boolean;
   host?: string;
   port?: number | string;
@@ -16,20 +39,27 @@ export interface ServerOptions {
   handlerTimeoutMs?: number;
   writeTimeoutMs?: number;
   shutdownTimeoutMs?: number;
-  limits?: {
-    maxLineBytes?: number;
-    maxHeaderBytes?: number;
-    maxFields?: number;
-    maxBodyBytes?: number;
-  };
-  tls?: { certFile: string; keyFile: string; handshakeTimeoutMs?: number };
+  limits?: RequestLimits;
+  tls?: TlsOptions;
   logger?: {
     info(message: string, ...details: unknown[]): void;
     error(message: string, ...details: unknown[]): void;
   };
 }
 
-export interface Request {
+/** The default byte-mode stream, before a consumer changes its encoding. */
+export interface RequestStream extends Readable {
+  [Symbol.asyncIterator](): NodeJS.AsyncIterator<Buffer>;
+}
+
+type ParamName<Segment extends string> = Segment extends `:${infer Name}` ? Name : never;
+type ParamNames<Path extends string> = Path extends `${infer Part}/${infer Rest}`
+  ? ParamName<Part> | ParamNames<Rest> : ParamName<Path>;
+
+export type RouteParams<Path extends string = string> = Readonly<Record<string, string | undefined>> &
+  (Path extends unknown ? Readonly<Record<ParamNames<Path>, string>> : never);
+
+export interface Request<Path extends string = string> {
   method: string;
   authority?: string;
   version: "1.1" | "1.0";
@@ -37,14 +67,14 @@ export interface Request {
   path: string | null;
   rawQuery: string | null;
   query: URLSearchParams;
-  params: Record<string, string | undefined>;
+  params: RouteParams<Path>;
   route: string | undefined;
   headers: Map<string, string[]>;
   trailers: Map<string, string[]>;
   /** Undefined during streaming. Otherwise starts as a Buffer. */
   body: unknown;
   /** Single-use decoded bytes for opt-in uploads. Consume before returning. */
-  readonly stream?: Readable;
+  readonly stream?: RequestStream;
   rawBody?: Buffer;
   close: boolean;
   signal: AbortSignal;
@@ -77,7 +107,8 @@ export interface Response {
 }
 
 export type Next = (error?: unknown) => Promise<void>;
-export type Handler = (req: Request, res: Response, next: Next) => void | Promise<void>;
+export type Handler<Path extends string = string> =
+  (req: Request<Path>, res: Response, next: Next) => void | Promise<void>;
 export type ErrorHandler = (error: unknown, req: Request, res: Response, next: Next) => void | Promise<void>;
 export type ErrorPage = (req: Request, res: Response) => void | Promise<void>;
 
@@ -87,7 +118,9 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-type Route = (path: string, handler: Handler, ...rest: Handler[]) => Application;
+type Route = <Path extends string>(
+  path: Path, handler: Handler<NoInfer<Path>>, ...rest: Handler<NoInfer<Path>>[]
+) => Application;
 type ListeningCallback = (address: AddressInfo) => void | Promise<void>;
 
 export interface Application {

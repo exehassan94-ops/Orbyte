@@ -1,9 +1,26 @@
 import { constants } from "node:buffer";
 
+const serverKeys = new Set([
+  "env", "host", "port", "limits", "tls", "logger", "streamBodies", "onEvent",
+  "maxConnections", "maxRequestsPerConnection", "idleTimeoutMs", "requestTimeoutMs",
+  "handlerTimeoutMs", "writeTimeoutMs", "shutdownTimeoutMs",
+]);
+const limitKeys = new Set(["maxLineBytes", "maxHeaderBytes", "maxFields", "maxBodyBytes"]);
+
+function validateKeys(value, allowed, label) {
+  if (!value || typeof value !== "object" ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    throw new TypeError("Expected a plain " + label + " object");
+  }
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) throw new TypeError("Unsupported " + label + " option: " + key);
+  }
+}
+
 function integer(value, source, fallback, min, max = Number.MAX_SAFE_INTEGER) {
   if (value === undefined) {
     if (source === undefined) return fallback;
-    if (!/^\d+$/.test(source))
+    if (typeof source !== "string" || !/^\d+$/.test(source))
       throw new RangeError("Expected an unsigned decimal environment value");
     value = Number(source);
   }
@@ -14,6 +31,7 @@ function integer(value, source, fallback, min, max = Number.MAX_SAFE_INTEGER) {
 }
 
 export function resolveConfig(options = {}) {
+  validateKeys(options, serverKeys, "server");
   const { env = false, limits = {}, ...config } = options;
   if (config.streamBodies !== undefined && typeof config.streamBodies !== "boolean") {
     throw new TypeError("streamBodies must be a boolean");
@@ -22,11 +40,16 @@ export function resolveConfig(options = {}) {
   if (!source || typeof source !== "object" || Array.isArray(source)) {
     throw new TypeError("Expected env to be a boolean or environment object");
   }
-  if (!limits || typeof limits !== "object" || Array.isArray(limits)) {
-    throw new TypeError("Expected a limits object");
+  validateKeys(limits, limitKeys, "limits");
+  if (config.onEvent !== undefined && typeof config.onEvent !== "function") {
+    throw new TypeError("Expected an onEvent function");
   }
-  const host = config.host ?? source.ORBYTE_HOST ?? "127.0.0.1";
-  if (typeof host !== "string" || !host.trim())
+  if (config.logger !== undefined &&
+      (typeof config.logger?.info !== "function" || typeof config.logger?.error !== "function")) {
+    throw new TypeError("Expected logger.info and logger.error functions");
+  }
+  const host = config.host === undefined ? (source.ORBYTE_HOST ?? "127.0.0.1") : config.host;
+  if (typeof host !== "string" || !host || host.trim() !== host || /[\x00-\x20\x7f]/.test(host))
     throw new TypeError("Invalid host");
   const port =
     typeof config.port === "string" && /^\d+$/.test(config.port)

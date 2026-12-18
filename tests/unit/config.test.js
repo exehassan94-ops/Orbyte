@@ -1,6 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveConfig } from "../../src/core/config.js";
+import { createServer } from "orbyte-server";
+
+test("typos and invalid option containers cannot silently select defaults", async () => {
+  for (const options of [false, [], 1, { host: null }, { host: " localhost" },
+    { maxConnection: 2 }, { limits: { maxBodyByte: 0 } }, { limits: new Map() },
+    { logger: { info() {} } }, { onRequest() {} }, { streamBodies: "false" }]) {
+    assert.throws(() => createServer(options), TypeError);
+  }
+  assert.throws(() => createServer({ env: { ORBYTE_PORT: 80 } }), RangeError);
+  const tls = { certFile: "a", keyFile: "b", handshakeTimoutMs: 1 };
+  await assert.rejects(createServer({ tls }).listen(), /unsupported TLS/);
+  assert.equal(resolveConfig({ env: { OTHER: "ignored" }, port: "0" }).port, 0);
+});
+
+test("every timeout rejects fractional and overflowing values but permits zero", () => {
+  for (const key of ["idleTimeoutMs", "requestTimeoutMs", "writeTimeoutMs", "shutdownTimeoutMs", "handlerTimeoutMs"]) {
+    for (const value of [-1, 1.5, 2 ** 31, Infinity, NaN, "5"]) {
+      assert.throws(() => resolveConfig({ [key]: value }), RangeError);
+    }
+    assert.equal(resolveConfig({ [key]: 0 })[key], 0);
+  }
+});
 
 test("defaults, explicit options and environment values have predictable precedence", () => {
   const env = { ORBYTE_PORT: "9000", ORBYTE_MAX_FIELDS: "12", ORBYTE_MAX_BODY_BYTES: "10" };

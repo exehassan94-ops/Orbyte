@@ -88,6 +88,8 @@ P0 — Critical: HTTP Correctness and Security
 
 P1 — High: Reliability and Networking
 
+All six [GitHub Actions jobs](https://github.com/exehassan94-ops/Orbyte/actions/runs/50313476156) passed on Windows and Ubuntu for Node 22, 24 and 26 at 41d8e50. P2 results below are local.
+
 - [x] P1.1 — Implement bounded-memory request-body streaming.
   - Opt-in streamBodies exposes a single-use readable body via src/http/upload.js. Request listener and parsers emit bounded blocks under existing limits. Middleware json retains its own limit. Fixed socket error cancellation racing close. Config, types and consumer updated. tests/integration/streaming.test.js covers concurrency, framing, cancellation, deadlines and early rejection. 40 focused, 224 full, build, offline package and strict types passed. 2,728 req/s, p95 11.488 ms. Default buffered behavior retained.
 - [x] P1.2 — Handle socket backpressure correctly.
@@ -105,12 +107,18 @@ P1 — High: Reliability and Networking
 
 P2 — Medium: API and Operational Reliability
 
-- [ ] P2.1 — Prevent invalid or duplicate response commits.
-- [ ] P2.2 — Standardize error handling and HTTP error responses.
-- [ ] P2.3 — Validate server configuration and reject invalid options.
-- [ ] P2.4 — Improve logging and operational observability.
-- [ ] P2.5 — Review and improve TypeScript declarations.
-- [ ] P2.6 — Improve internal architecture and separation of responsibilities.
+- [x] P2.1 — Prevent invalid or duplicate response commits.
+  - src/http/http-server.js now locks preparation during serialization and seals failed or completed replies. tests/integration/response-state.test.js covers reentrancy, recovery and late writes. 45 focused, 233 full, build, package and types passed. 11,461 req/s, p95 3.335 ms.
+- [x] P2.2 — Standardize error handling and HTTP error responses.
+  - src/http/failure.js centralizes safe final errors for buffered and streamed failures in http-server.js. Stable transport and TLS diagnostics in tcp-server.js and tls-server.js. tests/security/error-boundary.test.js and https.test.js cover private failures, arbitrary app codes and TLS startup. 53 focused, 235 full, build, package and types passed. 12,422 req/s, p95 3.178 ms. Custom logger retains private errors.
+- [x] P2.3 — Validate server configuration and reject invalid options.
+  - src/core/config.js validates server and limit keys, host, logger and numeric sources. http-server.js separates internal dispatch. tls-server.js rejects unsupported options before binding. tests/unit/config.test.js covers typos and timer boundaries. 43 focused, 237 full, build, package and types passed. 13,646 req/s, p95 2.801 ms. Pass only documented options.
+- [x] P2.4 — Improve logging and operational observability.
+  - Optional onEvent in config.js and index.d.ts uses src/core/events.js, tcp-server.js, connection-lifecycle.js and http-server.js. tests/integration/events.test.js checks counts, latency, isolation, timeout and parse events without payloads. 35 focused, 239 full, build, package and types passed. 12,297 req/s, p95 3.188 ms. No persistent metrics store.
+- [x] P2.5 — Review and improve TypeScript declarations.
+  - Infer route params from the path even with middleware, type streaming bytes and test invalid API calls. 39 focused and 239 full tests passed, including a separate strict packed consumer check after correcting widened params.
+- [x] P2.6 — Improve internal architecture and separation of responsibilities.
+  - Separated response preparation and socket writes from HTTP coordination. Public exports unchanged. 37 focused and 240 full tests passed, plus website build, offline package, strict types and 10,000-request benchmark.
 
 P3 — Quality: Testing, Documentation, and Releases
 

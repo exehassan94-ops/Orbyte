@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject unknown server options and invalid settings at startup. Custom loggers must provide both info and error methods.
+- Guard response commits and limit default error logs to safe diagnostics. Use a trusted custom logger for exception details.
+- Add optional [onEvent monitoring](docs/configuration.md) and improve route parameter and stream declarations. The new types require TypeScript 5.4 or later.
+
 - Add optional [streaming uploads](docs/api.md#streaming-uploads) and keep buffered requests as the default.
 - Respect socket drain, cancel failed response writes and await HTTP cleanup during shutdown.
 - Add server event-loop delay to the local benchmark.

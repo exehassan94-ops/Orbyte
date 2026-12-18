@@ -9,7 +9,7 @@ const transitions = {
   writing: ["idle", "headers"],
 };
 
-export function createLifecycle({ idleTimeoutMs, requestTimeoutMs }) {
+export function createLifecycle({ idleTimeoutMs, requestTimeoutMs, report }) {
   const idleSockets = new Set();
   let draining = false;
   return {
@@ -48,6 +48,7 @@ export function createLifecycle({ idleTimeoutMs, requestTimeoutMs }) {
       function expire() {
         if (socket.destroyed) return;
         const reading = state === "headers" || state === "body";
+        report?.({ type: "timeout", phase: state });
         transition("closing");
         if (!reading) return socket.destroy();
         socket.end(empty({ status: 408, close: true }));

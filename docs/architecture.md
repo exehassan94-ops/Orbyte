@@ -2,6 +2,12 @@
 
 Orbyte parses HTTP/1.1 requests and writes buffered or streamed responses over TCP.
 
+The HTTP server coordinates parsing, application dispatch and ordered delivery.
+`src/http/reply.js` prepares one response per handler and seals it when the
+handler finishes. The HTTP serializer encodes headers. `src/transport/write.js`
+writes bytes in bounded chunks and handles socket drain, disconnects and write
+deadlines without interpreting HTTP. These modules are internal.
+
 ## HTTPS
 
 ```js

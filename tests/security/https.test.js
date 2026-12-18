@@ -39,7 +39,7 @@ test("HTTPS over the Orbyte HTTP engine", { timeout: 20000 }, async (t) => {
   ]);
   const tls = { certFile, keyFile };
   await assert.rejects(createServer({ tls: { ...tls, certFile: join(dir, "absent.pem") } }).listen(),
-    { message: "Cannot read TLS certificate or private key" });
+    { message: "Cannot read TLS certificate or private key", code: "TLS_READ_FAILED" });
   await assert.rejects(createServer({ tls: { ...tls, keyFile: certFile } }).listen(), /Invalid TLS/);
   await assert.rejects(createServer({ tls: { ...tls, handshakeTimeoutMs: 0 } }).listen(), /timeout/);
 

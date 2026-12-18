@@ -3,7 +3,12 @@ import { createServer, createStaticHandler, cors, json, logger, type Handler } f
 const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
 createServer({ streamBodies: true }).post("/upload", async (req, res) => {
   let bytes = 0;
-  if (req.stream) for await (const part of req.stream) bytes += part.length;
+  if (req.stream) for await (const part of req.stream) {
+    bytes += part.length;
+    part.readUInt8(0);
+    // @ts-expect-error Stream bytes are not text.
+    part.toUpperCase();
+  }
   res.json({ bytes });
 });
 const trace: Handler = async (req, res, next) => {
@@ -14,7 +19,7 @@ app.use(trace, cors({ origins: ["https://example.com"] }), logger({
   write({ route }) { route?.toUpperCase(); },
 }));
 app.post("/items/:id", json({ limit: 512 }), (req, res) => {
-  const id: string | undefined = req.params.id;
+  const id: string = req.params.id;
   req.signal.throwIfAborted();
   res.status(201).json({ id, data: req.body, page: req.query.get("page") });
 });
@@ -23,7 +28,7 @@ await serve.refresh();
 app.use(serve);
 app.notFound((_, res) => res.empty());
 app.onError((error, req, res, next) => {
-  if (error instanceof Error) return res.text(error.message);
+  if (error instanceof Error) return res.text("Request failed");
   return next(error);
 });
 const server = await app.listen(({ port }) => { port.toFixed(); });
@@ -34,6 +39,22 @@ await app.listen(process.env.PORT || 3000, ({ port }) => { port.toFixed(); });
 await app.close();
 // @ts-expect-error A boolean is not a port.
 createServer({ port: true });
+// @ts-expect-error TLS requires a matching private key path.
+createServer({ tls: { certFile: "certificate.pem" } });
+createServer({ onEvent(event) {
+  if (event.type === "response") event.durationMs.toFixed(2);
+  // @ts-expect-error No request payload is exposed to the sink.
+  event.body;
+} });
+app.get("/users/:id/files/:name", (req, res) => {
+  const id: string = req.params.id;
+  const name: string = req.params.name;
+  // @ts-expect-error Missing parameters require a check.
+  const other: string = req.params.other;
+  // @ts-expect-error Runtime parameters are frozen.
+  req.params.name = "changed";
+  res.json({ id, name });
+});
 // @ts-expect-error A route requires a handler.
 app.get("/missing");
 app.get("/", (req, res) => {

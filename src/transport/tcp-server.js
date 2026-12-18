@@ -11,6 +11,7 @@ export async function listenTcp({
   logger = console,
   allowHalfOpen = false,
   tls,
+  report,
   onConnection,
 } = {}) {
   if (typeof onConnection !== "function") {
@@ -34,7 +35,7 @@ export async function listenTcp({
   function handleConnection(socket) {
     const peer = `${socket.remoteAddress}:${socket.remotePort}`;
     socket.on("error", () => {
-      log(logger, "error", "[Orbyte] Client error", peer);
+      log(logger, "error", "[Orbyte] Client error", peer, "SOCKET_ERROR");
       socket.destroy();
     });
     socket.once("close", () => {
@@ -53,12 +54,17 @@ export async function listenTcp({
   // Count the underlying TCP connection even before a TLS handshake completes.
   server.prependListener("connection", (socket) => {
     sockets.add(socket);
-    socket.once("close", () => sockets.delete(socket));
+    socket.once("close", hadError => {
+      sockets.delete(socket);
+      report?.({ type: "disconnected", active: sockets.size, hadError });
+    });
+    report?.({ type: "connected", active: sockets.size });
   });
+  if (tls && report) server.on("tlsClientError", () => report({ type: "tls-error" }));
   server.maxConnections = maxConnections;
   server.listen({ host, port });
   await once(server, "listening");
-  server.on("error", () => log(logger, "error", "[Orbyte] Server error"));
+  server.on("error", () => log(logger, "error", "[Orbyte] Server error", "LISTENER_ERROR"));
   const address = server.address();
   log(logger, "info", `[Orbyte] Listening on ${address.address}:${address.port}`);
 
@@ -76,7 +82,10 @@ export async function listenTcp({
         }, shutdownTimeoutMs);
         server.close((error) => {
           clearTimeout(deadline);
-          if (error) reject(error);
+          if (error) {
+            log(logger, "error", "[Orbyte] Shutdown failed", "SHUTDOWN_FAILED");
+            reject(error);
+          }
           // Node can close the listener before the final socket close event.
           else resolve(Promise.all(Array.from(sockets, (socket) =>
             new Promise((done) => socket.once("close", done))

@@ -7,7 +7,11 @@ factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 
 ## TypeScript
 
-The package includes declarations. In a TypeScript project, use
+The unreleased declarations use TypeScript 5.4 or newer for `NoInfer`.
+Literal route paths infer read-only parameters even with middleware.
+For example, `/items/:id` gives the handler a string at `req.params.id`.
+Async iteration over the default binary request stream yields Buffers.
+In a TypeScript project, use
 `module: "NodeNext"` and a `.mts` file or a package with `"type": "module"`.
 For Node.js 22, install the compiler and Node types with
 `npm install --save-dev typescript @types/node@22`.

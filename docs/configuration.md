@@ -25,6 +25,12 @@ such as `env: { ORBYTE_PORT: "8081" }` for isolated tests.
 
 ## Listener and limits
 
+Pass plain objects for server, limits and TLS options. Unknown keys now
+fail validation. When migrating, pick only documented options from shared
+configuration. Keep unrelated application settings outside `createServer`.
+The `env` source may contain unrelated environment variables. Supplied
+loggers must provide both `info` and `error` functions.
+
 | Option | Environment variable | Default |
 | --- | --- | ---: |
 | `host` | `ORBYTE_HOST` | `127.0.0.1` |
@@ -89,6 +95,20 @@ starts at dispatch after headers. The request deadline remains active until
 all body framing has been read. Both apply during streaming. If a handler
 pauses reading, that time still counts. JSON middleware buffers accepted
 JSON up to its own limit within the server body cap.
+
+## Structured events
+
+Pass `onEvent(event)` to collect metrics without exposing request paths,
+headers, payloads, error objects or peer addresses. Events are frozen.
+Count `request` at dispatch and `response` after successful delivery to
+the socket writer. The latter carries `status` and `durationMs` measured
+from dispatch. Parser failures emit `parse-error` with a status. A streaming
+failure after dispatch can also emit a response event. Timeouts carry a
+phase, and backpressure reports the submitted slice size in bytes.
+Connection events report active TCP counts including TLS handshakes.
+TLS handshake failures emit `tls-error`. Use a fast nonblocking callback.
+Orbyte isolates thrown errors and rejected promises but cannot prevent a
+slow synchronous callback from delaying the event loop.
 
 ## Other options
 
