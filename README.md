@@ -4,9 +4,11 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-B6F500?labelColor=101211)](https://github.com/exehassan94-ops/Orbyte/blob/main/LICENSE)
 [![Tests](https://github.com/exehassan94-ops/Orbyte/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/exehassan94-ops/Orbyte/actions/workflows/tests.yml)
 
-Orbyte is a JavaScript HTTP/1.1 server and web framework with no runtime
-dependencies. It manages TCP connections, parses requests and writes responses
-using its own HTTP engine on top of Node.js `net` and `tls`.
+Orbyte is a JavaScript web framework for Node.js with its own HTTP/1.1 server
+built on TCP sockets. Created by A. Obaid and published on npm as
+[`orbyte-server`](https://www.npmjs.com/package/orbyte-server), it manages
+connections, parses requests and writes responses using Node.js `net` and
+`tls` with no runtime dependencies.
 
 [Live website](https://orbyte-qs8g.onrender.com/) · [npm](https://www.npmjs.com/package/orbyte-server) · [Developer guides](https://github.com/exehassan94-ops/Orbyte/tree/main/docs) · [Release notes](https://github.com/exehassan94-ops/Orbyte/blob/main/CHANGELOG.md)
 

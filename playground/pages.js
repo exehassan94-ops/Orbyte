@@ -1,3 +1,12 @@
+export const project = {
+  name: "Orbyte",
+  developer: "A. Obaid",
+  packageName: "orbyte-server",
+  npm: "https://www.npmjs.com/package/orbyte-server",
+  repository: "https://github.com/exehassan94-ops/Orbyte",
+  overview: "/docs/what-is-orbyte/",
+};
+
 export const home = {
   path: "/", name: "Orbyte",
   title: "Orbyte | JavaScript HTTP server and web framework for Node.js",
@@ -11,6 +20,11 @@ export const docs = {
 };
 
 export const guides = [
+  {
+    path: project.overview, name: "What is Orbyte?",
+    title: "What is Orbyte? | JavaScript HTTP server for Node.js",
+    description: "Orbyte is a JavaScript web framework for Node.js with its own HTTP/1.1 server built on TCP sockets.",
+  },
   {
     path: "/docs/getting-started/", name: "Getting started",
     title: "Build your first Node.js HTTP server with Orbyte",

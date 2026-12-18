@@ -5,15 +5,21 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { websiteConfig } from "../../playground/listener.js";
 import { isPublished } from "../../playground/assets.js";
-import { pages } from "../../playground/pages.js";
+import { pages, project } from "../../playground/pages.js";
 
 async function checkSearchPages(base) {
   const origin = "https://orbyte-qs8g.onrender.com";
+  const manifest = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
+  const icon = "/assets/brand/orbyte-favicon.png";
   const get = async path => {
     const response = await fetch(base + path, { redirect: "manual" });
     assert.equal(response.status, 200, path);
     return response;
   };
+  const favicon = await get(icon);
+  assert.equal(favicon.headers.get("content-type"), "image/png");
+  const bytes = Buffer.from(await favicon.arrayBuffer());
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1254, 1254]);
   const robots = await get("/robots.txt");
   assert.match(robots.headers.get("content-type"), /^text\/plain/);
   assert.equal(await robots.text(), "User-agent: *\nAllow: /\n\nSitemap: " + origin + "/sitemap.xml\n");
@@ -22,6 +28,7 @@ async function checkSearchPages(base) {
   const xml = await sitemap.text();
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
   assert.deepEqual(urls, pages.map(page => origin + page.path));
+  assert.ok(urls.includes(origin + "/docs/what-is-orbyte/"));
   assert.equal(new Set(urls).size, urls.length);
   assert.doesNotMatch(xml, /lastmod|#|index\.html/);
   const documents = new Map();
@@ -38,7 +45,7 @@ async function checkSearchPages(base) {
     assert.equal(html.match(/<h1\b/g)?.length, 1);
     assert.match(html, /<html lang="en">/);
     assert.match(html, /<meta name="viewport" content="width=device-width/);
-    assert.match(html, /<link rel="icon"/);
+    assert.ok(html.includes('<link rel="icon" href="' + icon + '" type="image/png" sizes="1254x1254">'));
     assert.ok(html.includes('<link rel="canonical" href="' + url + '">'));
     assert.equal(html.match(/rel="canonical"/g)?.length, 1);
     const title = html.match(/<title>([^<]+)<\/title>/)[1];
@@ -58,15 +65,29 @@ async function checkSearchPages(base) {
     }
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
     assert.equal(schema["@context"], "https://schema.org");
+    if (pathname === "/" || pathname === project.overview) {
+      const software = pathname === "/" ? schema.about : schema.mainEntity;
+      assert.equal(software["@id"], manifest.homepage + "#software");
+      assert.equal(software.author.name, manifest.author);
+      assert.equal(software.codeRepository, manifest.repository.url.slice(4, -4));
+      assert.ok(software.alternateName.includes(manifest.name));
+      assert.ok(software.sameAs.includes("https://www.npmjs.com/package/" + manifest.name));
+      assert.ok(html.includes(manifest.author) && html.includes(software.codeRepository));
+      assert.ok(html.includes(software.sameAs[0]));
+    }
     if (pathname === "/") {
+      assert.equal(schema.name, "Orbyte");
+      assert.equal(schema.alternateName, "Orbyte HTTP Server");
+      assert.ok(html.includes('href="' + project.overview + '"'));
       assert.equal(schema["@type"], "WebSite");
       assert.equal(schema.url, url);
       assert.equal(schema.about["@type"], "SoftwareSourceCode");
     } else {
       assert.doesNotMatch(html, /<script[^>]+src=/);
-      assert.equal(schema["@type"], "BreadcrumbList");
-      assert.equal(schema.itemListElement.at(-1).item, url);
-      for (const [index, entry] of schema.itemListElement.entries()) {
+      const trail = schema.breadcrumb ?? schema;
+      assert.equal(trail["@type"], "BreadcrumbList");
+      assert.equal(trail.itemListElement.at(-1).item, url);
+      for (const [index, entry] of trail.itemListElement.entries()) {
         assert.ok(urls.includes(entry.item));
         assert.equal(entry.position, index + 1);
         assert.ok(html.includes(">" + entry.name + "<"));
@@ -155,9 +176,9 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const assets = new Set([...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)]
     .map((match) => match[1]).filter((path) => new URL(path, base).origin === base));
   assert.ok(assets.has("assets/server.svg"));
-  assert.ok(assets.has("/assets/brand/mark.svg"));
+  assert.ok(assets.has("/assets/brand/orbyte-favicon.png"));
   assert.ok(assets.has("/styles.css"));
-  assert.ok(![...assets].some(path => /\.png$/i.test(path)), "Keep source PNGs out of page assets");
+  assert.doesNotMatch(html, /<img\b[^>]*src="[^"]+\.png"/i);
   assert.ok(assets.has("LICENSE.txt"));
   assert.ok(assets.has("notices.txt"));
   for (const path of assets) {

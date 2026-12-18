@@ -1,4 +1,4 @@
-import { guides } from "../pages.js";
+import { guides, project } from "../pages.js";
 
 const reference = "https://github.com/exehassan94-ops/Orbyte/blob/main/docs/";
 
@@ -22,6 +22,31 @@ function Index() {
         architecture: "Explore the HTTP engine",
       }).map(([file, label]) => <li key={file}><a href={reference + file + ".md"}>{label}</a></li>)}
     </ul>
+  </>;
+}
+
+function Overview() {
+  return <>
+    <p>{project.developer} created Orbyte and publishes it as <a href={project.npm}>{project.packageName} on npm</a>.
+      The <a href={project.repository}>Orbyte GitHub repository</a> contains the MIT-licensed engine,
+      examples and tests. The server has no runtime package dependencies.</p>
+    <h2>What happens when you open this page?</h2>
+    <p>Render handles public HTTPS and forwards the request to Orbyte. Inside the
+      server, Node.js provides the TCP socket. Orbyte reads the incoming bytes,
+      parses the HTTP request line and headers, and checks message boundaries.
+      Its HTTP engine works without Express, Fastify or Node’s built-in HTTP server.</p>
+    <p>For this guide, the website checks the path against its public file list.
+      Orbyte then sends the HTML generated at build time. You can also
+      <a href="/#architecture"> follow a request through the engine</a> step by step.</p>
+    <h2>What can you build?</h2>
+    <p>Serve a directory of static files or build a JSON API. For example, a
+      <a href="/docs/routing/"> route with a path parameter</a> can read an item ID
+      from a URL, while <a href="/docs/middleware/">middleware</a> can check a
+      request body before your handler runs.</p>
+    <h2>Try the server locally</h2>
+    <p>Use Node.js 22 or later and install the package in your project directory.</p>
+    <Code>npm install orbyte-server</Code>
+    <p><a href="/docs/getting-started/">Build your first HTTP endpoint</a> and check its response.</p>
   </>;
 }
 
@@ -98,6 +123,7 @@ console.log(response.status, await response.text());`}</Code>
 }
 
 const content = {
+  [project.overview]: Overview,
   "/docs/": Index, "/docs/getting-started/": Start,
   "/docs/routing/": Routing, "/docs/middleware/": Middleware,
 };

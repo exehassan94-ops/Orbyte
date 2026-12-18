@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, Symbols } from "./Icons.jsx";
 import { Hero, Cursor } from "./Hero.jsx";
+import { project } from "../pages.js";
 import { Architecture } from "./Architecture.jsx";
 import { Documentation, Examples } from "./Guides.jsx";
 
@@ -70,8 +71,8 @@ function Overview() {
         <div><span className="label">01 / Overview</span><h2>What is Orbyte?</h2></div>
         <div className="copy">
           <p>A web server listens for requests and sends back a page, a file or data. When your browser asks for a page, TCP delivers the bytes in order. HTTP tells each side what those bytes mean.</p>
-          <p>Orbyte builds that exchange from a TCP socket in JavaScript. You can follow each step in the source, from the first byte to the final response, or start with a single route.</p>
-          <a className="text-link" href="https://github.com/exehassan94-ops/Orbyte/tree/main/src">Browse the engine <Icon name="out" /></a>
+          <p>{project.developer} built the Orbyte HTTP server in JavaScript and published it as <a href={project.npm}><code>{project.packageName}</code></a> on npm. Follow a request from the first byte to the final response in the <a href={project.repository + "/tree/main/src"}><code>Orbyte source</code></a>.</p>
+          <a className="text-link" href={project.overview}>How Orbyte works <Icon name="arrow" /></a>
         </div>
       </div>
     </section>
@@ -131,7 +132,7 @@ function Roadmap() {
 
 // Public contact details appear in both the generated HTML and the browser bundle.
 const developer = {
-  name: "A. Obaid",
+  name: project.developer,
   email: "exehassan62@gmail.com",
   phone: "+91 922 526 7596",
 };

@@ -23,8 +23,9 @@ stacked layout on smaller screens. The cursor ring and trailing dots are
 enabled for mouse input with fine pointer and hover support. Reduced motion
 disables the cursor effect and server animation.
 
-Edit the `developer` object in [App.jsx](src/App.jsx) to change the public
-name, email or phone number. These details appear in the public repository,
+Keep the developer name in [pages.js](pages.js) in sync with the author in
+[package.json](../package.json). Edit `developer` in [App.jsx](src/App.jsx)
+to change the email or phone number. These details appear in the public repository,
 generated HTML and JavaScript bundle. Run
 `node --test tests/integration/playground.test.js` to check the contact links,
 navigation and assets through Orbyte's HTTP engine.
@@ -97,6 +98,7 @@ The social banner is for link previews and isn't loaded as a page image.
    Check that crawling and indexing are allowed and inspect the returned HTML.
    Select **Request indexing** for new or updated content. Repeat for
    [Documentation](https://orbyte-qs8g.onrender.com/docs/),
+   [What is Orbyte?](https://orbyte-qs8g.onrender.com/docs/what-is-orbyte/),
    [Getting started](https://orbyte-qs8g.onrender.com/docs/getting-started/),
    [Routing](https://orbyte-qs8g.onrender.com/docs/routing/) and
    [Middleware](https://orbyte-qs8g.onrender.com/docs/middleware/).
@@ -147,5 +149,5 @@ stay out of the Orbyte engine and its npm archive.
 | Browser tab icon | [orbyte-favicon.png](public/assets/brand/orbyte-favicon.png) | 1254 × 1254 |
 
 The original images remain intact. A compact [vector mark](public/assets/brand/mark.svg)
-based on the logo serves as the favicon and navigation symbol. The
+based on the logo appears in navigation. The square PNG serves as the favicon. The
 [server illustration](public/assets/server.svg) uses the same geometry.

@@ -2,6 +2,7 @@ import { pages } from "./pages.js";
 
 export const copiedAssets = [
   "assets/brand/orbyte-banner.png",
+  "assets/brand/orbyte-favicon.png",
   "google970fbb28caf0d059.html",
   "styles.css", "assets/brand/mark.svg", "assets/server.svg", "assets/cursor.svg", "LICENSE.txt",
 ];
