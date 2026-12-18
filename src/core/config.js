@@ -1,19 +1,40 @@
 import { constants } from "node:buffer";
 
 const serverKeys = new Set([
-  "env", "host", "port", "limits", "tls", "logger", "streamBodies", "onEvent",
-  "maxConnections", "maxRequestsPerConnection", "idleTimeoutMs", "requestTimeoutMs",
-  "handlerTimeoutMs", "writeTimeoutMs", "shutdownTimeoutMs",
+  "env",
+  "host",
+  "port",
+  "limits",
+  "tls",
+  "logger",
+  "streamBodies",
+  "onEvent",
+  "maxConnections",
+  "maxRequestsPerConnection",
+  "idleTimeoutMs",
+  "requestTimeoutMs",
+  "handlerTimeoutMs",
+  "writeTimeoutMs",
+  "shutdownTimeoutMs",
 ]);
-const limitKeys = new Set(["maxLineBytes", "maxHeaderBytes", "maxFields", "maxBodyBytes"]);
+const limitKeys = new Set([
+  "maxLineBytes",
+  "maxHeaderBytes",
+  "maxFields",
+  "maxBodyBytes",
+]);
 
 function validateKeys(value, allowed, label) {
-  if (!value || typeof value !== "object" ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
     throw new TypeError("Expected a plain " + label + " object");
   }
   for (const key of Object.keys(value)) {
-    if (!allowed.has(key)) throw new TypeError("Unsupported " + label + " option: " + key);
+    if (!allowed.has(key))
+      throw new TypeError("Unsupported " + label + " option: " + key);
   }
 }
 
@@ -33,7 +54,10 @@ function integer(value, source, fallback, min, max = Number.MAX_SAFE_INTEGER) {
 export function resolveConfig(options = {}) {
   validateKeys(options, serverKeys, "server");
   const { env = false, limits = {}, ...config } = options;
-  if (config.streamBodies !== undefined && typeof config.streamBodies !== "boolean") {
+  if (
+    config.streamBodies !== undefined &&
+    typeof config.streamBodies !== "boolean"
+  ) {
     throw new TypeError("streamBodies must be a boolean");
   }
   const source = env === true ? process.env : env === false ? {} : env;
@@ -44,12 +68,23 @@ export function resolveConfig(options = {}) {
   if (config.onEvent !== undefined && typeof config.onEvent !== "function") {
     throw new TypeError("Expected an onEvent function");
   }
-  if (config.logger !== undefined &&
-      (typeof config.logger?.info !== "function" || typeof config.logger?.error !== "function")) {
+  if (
+    config.logger !== undefined &&
+    (typeof config.logger?.info !== "function" ||
+      typeof config.logger?.error !== "function")
+  ) {
     throw new TypeError("Expected logger.info and logger.error functions");
   }
-  const host = config.host === undefined ? (source.ORBYTE_HOST ?? "127.0.0.1") : config.host;
-  if (typeof host !== "string" || !host || host.trim() !== host || /[\x00-\x20\x7f]/.test(host))
+  const host =
+    config.host === undefined
+      ? (source.ORBYTE_HOST ?? "127.0.0.1")
+      : config.host;
+  if (
+    typeof host !== "string" ||
+    !host ||
+    host.trim() !== host ||
+    /[\x00-\x20\x7f]/.test(host)
+  )
     throw new TypeError("Invalid host");
   const port =
     typeof config.port === "string" && /^\d+$/.test(config.port)

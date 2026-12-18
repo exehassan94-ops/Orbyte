@@ -48,16 +48,16 @@ Each row uses targeted tests plus tests/performance/reliability.test.js, npm tes
 
 From the root, use npm ci with --ignore-scripts in the root, playground and tests/types. Run node --test --test-concurrency=2 with the files below plus tests/performance/reliability.test.js. Then run the four validation commands above. Paths below are relative to tests/ and use the .test.js suffix.
 
-| Step | Additional focused suites |
-| --- | --- |
-| P0.1 | protocol/request-parser, conformance/03-framing, protocol/body-parser |
-| P0.2 | security/request-smuggling, security/request-validation, conformance/03-framing |
-| P0.3 | protocol/fragmentation, protocol/request-parser |
-| P0.4 | protocol/chunk-decoder, conformance/04-chunks, conformance/10-eof, integration/http-server |
+| Step | Additional focused suites                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0.1 | protocol/request-parser, conformance/03-framing, protocol/body-parser                                                                       |
+| P0.2 | security/request-smuggling, security/request-validation, conformance/03-framing                                                             |
+| P0.3 | protocol/fragmentation, protocol/request-parser                                                                                             |
+| P0.4 | protocol/chunk-decoder, conformance/04-chunks, conformance/10-eof, integration/http-server                                                  |
 | P0.5 | integration/connection-lifecycle, integration/features, security/hardening, security/https, integration/tcp-server, integration/file-stream |
-| P0.6 | conformance/07-pipeline, integration/routing, integration/request-listener, integration/http-server |
-| P0.7 | unit/config, integration/features, integration/large-body, security/https, integration/file-stream |
-| P0.8 | security/path-validator, security/hardening, integration/static-server, integration/file-stream |
+| P0.6 | conformance/07-pipeline, integration/routing, integration/request-listener, integration/http-server                                         |
+| P0.7 | unit/config, integration/features, integration/large-body, security/https, integration/file-stream                                          |
+| P0.8 | security/path-validator, security/hardening, integration/static-server, integration/file-stream                                             |
 
 Final P0 Windows result was 216 passed, 0 failed, 0 skipped. No dependency or public API additions in P0. See docs/conformance.md for historical Phase 13 counts. All six GitHub Actions matrix jobs passed at 88f2238. P1 results below are local unless indicated.
 
