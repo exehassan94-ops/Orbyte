@@ -38,7 +38,9 @@ in custom loggers. Clients still receive an empty error response.
   nothing handles the failure, or a handler fails after preparing its reply,
   the HTTP layer falls back to an empty 500 and closes the connection.
   A failure during streaming closes the socket without a second response.
-- Parser errors bypass application handlers. See [troubleshooting](troubleshooting.md)
+- Header errors and buffered parser errors bypass handlers. In streaming
+  mode, malformed framing rejects the read and Orbyte closes the connection
+  with a protocol error when possible. See [troubleshooting](troubleshooting.md)
   for request limits, unsupported expectations and timeouts.
 
 Catch startup failures around `await app.listen()`. A bind error or invalid

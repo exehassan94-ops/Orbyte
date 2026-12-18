@@ -47,7 +47,8 @@ fractions are rejected. Other numeric options still require integers when
 passed directly and unsigned decimal strings in the environment.
 Connection and field limits start at one. Line and header limits
 include CRLF and start at two bytes. A zero body limit allows only empty
-bodies. Size limits apply before application middleware.
+bodies. Orbyte checks declared lengths before middleware and enforces
+the decoded limit incrementally for chunked requests.
 
 The idle timer covers waiting for a new request. The request timer covers
 the entire incoming message from its first byte. Each response write gets
@@ -56,13 +57,15 @@ request cap. Shutdown closes idle clients immediately and allows active
 clients up to the shutdown timeout. Zero gives them no grace period.
 Timers accept up to 2147483647 milliseconds.
 
-The handler timer starts after parsing and covers middleware and application
+The handler timer starts at dispatch and covers middleware and application
 handlers together. Expiry aborts `req.signal`, discards pending replies and
 returns 503 with connection close. Passing zero disables this timer. Socket
 closure during dispatch still signals cancellation. Forward the signal to
 asynchronous operations. For example, pass `{ signal: req.signal }` to
 `fetch`. Work that ignores cancellation may continue. JavaScript timers
-cannot interrupt synchronous work blocking the event loop.
+cannot interrupt synchronous work blocking the event loop. Shutdown forces
+remaining sockets closed at the deadline, then waits for pending HTTP cleanup
+including asynchronous file closes. Disk I/O can extend that wait.
 
 ## Resource budgets
 
@@ -73,13 +76,19 @@ limits. Each chunk must fit the remaining body budget. Chunk size lines
 and trailer lines allow 8192 bytes each before CRLF. At most 100 trailers
 are accepted. Size padding, extensions and trailers share 65536 bytes.
 
-The parser buffers bodies before middleware. At the defaults, 100 full
+By default the parser buffers bodies before middleware. At the defaults, 100 full
 1 MiB requests could hold 100 MiB of payload alone. Allow extra memory for
 buffer growth, TLS, headers, JSON, application objects and replies.
 One request runs at a time per connection. Orbyte submits at most 64 KiB
 per response socket write and waits for completion before the next slice.
 Splitting a buffered reply does not renew its write deadline or cap the
 size of the application response in memory. Use files for large downloads.
+
+With [streamBodies](api.md#streaming-uploads) enabled, the handler deadline
+starts at dispatch after headers. The request deadline remains active until
+all body framing has been read. Both apply during streaming. If a handler
+pauses reading, that time still counts. JSON middleware buffers accepted
+JSON up to its own limit within the server body cap.
 
 ## Other options
 

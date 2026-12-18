@@ -68,9 +68,37 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 | `headers`, `trailers` | Maps of lowercase names to arrays of strings. |
 | `get(name)`, `getAll(name)` | First value or undefined, and a copy of all values or an empty array. Names are case insensitive. |
 | `is(type)` | Compares Content-Type ignoring case and parameters. |
-| `body`, `rawBody` | `body` starts as a Buffer. JSON middleware saves it as `rawBody` when parsing JSON. Otherwise `rawBody` is absent. |
+| `body`, `rawBody` | By default `body` starts as a Buffer. JSON middleware saves the original bytes as `rawBody`. See [streaming uploads](#streaming-uploads). |
 | `close` | True when the client requested closure or the request cap was reached. |
-| `signal` | An AbortSignal triggered by handler timeout or socket closure during dispatch. Pass it to cancellable work. |
+| `signal` | An AbortSignal triggered by handler timeout, disconnect during dispatch or failed response delivery. Pass it to cancellable work. |
+
+## Streaming uploads
+
+Set `streamBodies: true` to run middleware after validated headers. Existing
+servers default to buffered requests. In streaming mode, requests with
+positive Content-Length or chunked framing expose a single-use Node readable
+as `req.stream`. Their `req.body` starts undefined. Unframed or zero-length
+requests keep an empty Buffer with no stream.
+
+```js
+const app = createServer({ streamBodies: true, limits: { maxBodyBytes: 8388608 } });
+app.post("/count", async (req, res) => {
+  let bytes = 0;
+  if (req.stream) {
+    for await (const part of req.stream) bytes += part.length;
+  }
+  res.json({ bytes });
+});
+```
+
+Await consumption before returning. Read trailers after the stream ends.
+The first read triggers a pending 100 Continue. Returning early with an
+incomplete message closes the connection after the reply. The parser
+enforces the cumulative limit, including chunked uploads. Treat output as
+provisional until successful completion and discard partial work on errors.
+Forward `req.signal` to downstream operations. Middleware that uses
+`json({ limit })` consumes the stream and retains the raw bytes and parsed
+value for accepted JSON. Only one consumer should read the stream.
 
 ## Response
 

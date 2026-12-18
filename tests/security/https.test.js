@@ -38,6 +38,8 @@ test("HTTPS over the Orbyte HTTP engine", { timeout: 20000 }, async (t) => {
     "-out", certFile, "-keyout", keyFile,
   ]);
   const tls = { certFile, keyFile };
+  await assert.rejects(createServer({ tls: { ...tls, certFile: join(dir, "absent.pem") } }).listen(),
+    { message: "Cannot read TLS certificate or private key" });
   await assert.rejects(createServer({ tls: { ...tls, keyFile: certFile } }).listen(), /Invalid TLS/);
   await assert.rejects(createServer({ tls: { ...tls, handshakeTimeoutMs: 0 } }).listen(), /timeout/);
 
@@ -64,6 +66,33 @@ test("HTTPS over the Orbyte HTTP engine", { timeout: 20000 }, async (t) => {
     assert.equal(socket.alpnProtocol, "http/1.1");
     socket.write("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     assert.match((await buffer(socket)).toString(), /^HTTP\/1\.1 200 [\s\S]*\r\n\r\nencrypted$/);
+  });
+
+  await t.test("an unsupported ALPN offer fails without dispatch or retained sockets", async () => {
+    const previous = calls;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      const socket = connect({ ...options, ALPNProtocols: ["h2"] });
+      try {
+        await assert.rejects(once(socket, "secureConnect"), /application protocol/i);
+      } finally {
+        socket.destroy();
+      }
+    }));
+    for (let i = 0; server.activeConnections && i < 100; i++) await delay(10);
+    assert.equal(server.activeConnections, 0);
+    assert.equal(calls, previous);
+  });
+
+  await t.test("mixed ALPN offers select HTTP/1.1 and a TLS 1.3 cipher", async () => {
+    const socket = connect({ ...options, ALPNProtocols: ["h2", "http/1.1"] });
+    try {
+      await once(socket, "secureConnect");
+      assert.equal(socket.alpnProtocol, "http/1.1");
+      assert.equal(socket.getCipher().version, "TLSv1.3");
+      assert.equal(socket.authorized, true);
+    } finally {
+      socket.destroy();
+    }
   });
 
   await t.test("untrusted certificates, wrong names and legacy protocols fail", async () => {

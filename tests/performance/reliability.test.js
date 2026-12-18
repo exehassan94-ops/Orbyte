@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createConnection } from "node:net";
+import { once } from "node:events";
 import { buffer } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
@@ -27,6 +28,32 @@ test("fragmented lines grow up to exact limits and preserve the next request", (
 });
 
 const get = "GET / HTTP/1.1\r\nHost: local\r\n\r\n";
+
+test("a reset during buffered writes releases capacity without continuing the pipeline", { timeout: 8000 }, async t => {
+  const calls = [];
+  const cancelled = Promise.withResolvers();
+  const connect = await start(t, {
+    writeTimeoutMs: 0,
+    onRequest(req, res) {
+      calls.push(req.path);
+      if (req.path === "/") {
+        req.signal.addEventListener("abort", () => cancelled.resolve(req.signal.reason), { once: true });
+        return res.binary(Buffer.alloc(16 * 1024 * 1024));
+      }
+      res.text("ok", { close: true });
+    },
+  });
+  const slow = connect();
+  slow.write(get + get.replace("GET / ", "GET /ignored "));
+  await once(slow, "data");
+  slow.resetAndDestroy();
+  await once(slow, "close");
+  assert.ok(await cancelled.promise instanceof Error);
+  const healthy = connect();
+  healthy.write(get.replace("GET / ", "GET /healthy "));
+  assert.match((await buffer(healthy)).toString(), /ok$/);
+  assert.deepEqual(calls, ["/", "/healthy"]);
+});
 
 test("large buffered writes preserve binary boundaries and the next reply", async t => {
   const data = Buffer.alloc(4 * 65536 + 37);

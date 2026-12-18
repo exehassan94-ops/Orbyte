@@ -14,7 +14,9 @@ export async function createTlsServer(options, allowHalfOpen, onConnection) {
 
   let cert, key;
   try {
-    [cert, key] = await Promise.all([readFile(certFile), readFile(keyFile)]);
+    // A failed certificate read must not leave an unowned key read in flight.
+    cert = await readFile(certFile);
+    key = await readFile(keyFile);
   } catch {
     throw new Error("Cannot read TLS certificate or private key");
   }

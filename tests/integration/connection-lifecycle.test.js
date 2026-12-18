@@ -1,10 +1,34 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { open } from "node:fs/promises";
 import { Socket, createConnection } from "node:net";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "orbyte-server";
 import { createLifecycle } from "../../src/http/connection-lifecycle.js";
+
+test("repeated forced shutdown waits for the prepared file and cancels the handler", { timeout: 8000 }, async t => {
+  const app = createServer({ port: 0, shutdownTimeoutMs: 60, handlerTimeoutMs: 0,
+    logger: { info() {}, error() {} } });
+  const ready = Promise.withResolvers();
+  app.get("/", async (req, res) => {
+    const file = await open(new URL(import.meta.url));
+    res.file(file, 1);
+    ready.resolve({ file, signal: req.signal });
+    await once(req.signal, "abort");
+  });
+  const server = await app.listen();
+  t.after(() => app.close());
+  const client = createConnection({ host: server.address.address, port: server.address.port });
+  t.after(() => client.destroy());
+  client.write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+  const { file, signal } = await ready.promise;
+  await Promise.all([app.close(), server.close(), app.close()]);
+  assert.equal(signal.aborted, true);
+  assert.equal(server.activeConnections, 0);
+  assert.equal(file.fd, -1);
+  await server.close();
+});
 
 test("terminal state cannot be rearmed and error writes retire the read deadline", async t => {
   const socket = new Socket();

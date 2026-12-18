@@ -1,6 +1,11 @@
 import { createServer, createStaticHandler, cors, json, logger, type Handler } from "orbyte-server";
 
 const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
+createServer({ streamBodies: true }).post("/upload", async (req, res) => {
+  let bytes = 0;
+  if (req.stream) for await (const part of req.stream) bytes += part.length;
+  res.json({ bytes });
+});
 const trace: Handler = async (req, res, next) => {
   res.setHeader("X-Method", req.method);
   await next();

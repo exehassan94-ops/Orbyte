@@ -1,9 +1,11 @@
 import type { Buffer } from "node:buffer";
 import type { FileHandle } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
+import type { Readable } from "node:stream";
 import type { URLSearchParams } from "node:url";
 
 export interface ServerOptions {
+  streamBodies?: boolean;
   host?: string;
   port?: number | string;
   env?: boolean | Record<string, string | undefined>;
@@ -39,8 +41,10 @@ export interface Request {
   route: string | undefined;
   headers: Map<string, string[]>;
   trailers: Map<string, string[]>;
-  /** Starts as a Buffer. Validate parsed input before accessing fields. */
+  /** Undefined during streaming. Otherwise starts as a Buffer. */
   body: unknown;
+  /** Single-use decoded bytes for opt-in uploads. Consume before returning. */
+  readonly stream?: Readable;
   rawBody?: Buffer;
   close: boolean;
   signal: AbortSignal;

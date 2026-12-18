@@ -8,6 +8,7 @@ import { serializeHead } from "./serializer.js";
 import { streamFile } from "../static/file-stream.js";
 import { addRequestHelpers } from "./request.js";
 import { createLifecycle } from "./connection-lifecycle.js";
+import { upload } from "./upload.js";
 import { resolveConfig } from "../core/config.js";
 
 export const beginErrorResponse = Symbol("beginErrorResponse");
@@ -27,8 +28,7 @@ function errorStatus(code) {
 }
 
 
-async function respond(handler, request, socket, timeoutMs) {
-  const controller = new AbortController();
+async function respond(handler, request, socket, timeoutMs, controller) {
   request.signal = controller.signal;
   addRequestHelpers(request);
   const { method, close } = request;
@@ -128,6 +128,7 @@ async function respond(handler, request, socket, timeoutMs) {
   };
   try {
     await runHandler(handler, request, reply, socket, controller, timeoutMs);
+    if (request[upload]?.error) throw request[upload].error;
     if (!response) throw new Error("Missing response");
     return response;
   } catch (error) {
@@ -148,6 +149,7 @@ function write(socket, wire, timeoutMs) {
       settled = true;
       clearTimeout(deadline);
       socket.off("close", disconnected);
+      socket.off("drain", drained);
       if (error) reject(error);
       else resolve();
     }
@@ -164,6 +166,17 @@ function write(socket, wire, timeoutMs) {
       }, timeoutMs);
     }
     let offset = 0;
+    let waitingForDrain = false;
+    let written = false;
+    function drained() {
+      waitingForDrain = false;
+      if (written) writeNext();
+    }
+    function onWrite(error) {
+      if (error) return finish(error);
+      written = true;
+      if (!waitingForDrain) writeNext();
+    }
     function writeNext(error) {
       if (settled) return;
       if (error || offset === wire.length) return finish(error);
@@ -172,7 +185,10 @@ function write(socket, wire, timeoutMs) {
       offset = Math.min(start + MAX_WRITE_BYTES, wire.length);
       try {
         const part = start === 0 && offset === wire.length ? wire : wire.subarray(start, offset);
-        socket.write(part, offset === wire.length ? finish : writeNext);
+        written = false;
+        // Either notification can arrive first. Never advance twice.
+        waitingForDrain = !socket.write(part, onWrite);
+        if (waitingForDrain) socket.once("drain", drained);
       } catch (failure) {
         finish(failure);
       }
@@ -184,67 +200,94 @@ function write(socket, wire, timeoutMs) {
 export async function listenHttp(options = {}) {
   const {
     onRequest, limits, logger = console, idleTimeoutMs, requestTimeoutMs,
-    handlerTimeoutMs, writeTimeoutMs, maxRequestsPerConnection, ...transport
+    handlerTimeoutMs, writeTimeoutMs, maxRequestsPerConnection, streamBodies, ...transport
   } = resolveConfig(options);
   if (typeof onRequest !== "function") throw new TypeError("A request handler is required");
   const lifecycle = createLifecycle({ idleTimeoutMs, requestTimeoutMs });
+  const pending = new Set();
   const server = await listenTcp({
     ...transport,
     logger,
     allowHalfOpen: true,
-    async onConnection(socket) {
-      const connection = lifecycle.track(socket);
-      const send = (bytes) => write(socket, bytes, writeTimeoutMs);
-      let served = 0;
-      try {
-        for await (const request of readRequests(socket, limits, connection, send)) {
-          if (++served === maxRequestsPerConnection) request.close = true;
-          const legacy = request.version === "1.0";
-          let response;
-          try {
-            response = await respond(onRequest, request, socket, handlerTimeoutMs);
-          } catch (error) {
-            if (socket.destroyed) return;
+    onConnection(socket) {
+      const task = serve(socket);
+      pending.add(task);
+      return task.finally(() => pending.delete(task));
+    },
+  });
+
+  async function serve(socket) {
+    const connection = lifecycle.track(socket);
+    const send = (bytes) => write(socket, bytes, writeTimeoutMs);
+    let served = 0;
+    try {
+      for await (const request of readRequests(socket, limits, connection, send, streamBodies)) {
+        if (++served === maxRequestsPerConnection) request.close = true;
+        const legacy = request.version === "1.0";
+        const controller = new AbortController();
+        let response;
+        try {
+          response = await respond(onRequest, request, socket, handlerTimeoutMs, controller);
+        } catch (error) {
+          if (connection.expired) return;
+          if (request[upload]?.error) {
+            response = { wire: empty({ status: errorStatus(request[upload].error.code), close: true }), close: true };
+          } else {
             const timedOut = error instanceof HandlerTimeout;
             log(logger, "error", timedOut ? "[Orbyte] Handler timed out" : "[Orbyte] Request handler failed", error);
             response = { wire: empty({ status: timedOut ? 503 : 500, close: true }), close: true };
           }
-          try {
-            if (socket.destroyed) return;
-            connection.writing();
-            if (legacy) response.wire.write("HTTP/1.0", 0, "ascii");
-            // Shutdown can begin after the handler has prepared the response.
-            if (connection.draining && !response.close) {
-              const split = response.wire.indexOf("\r\n\r\n") + 2;
-              await send(response.wire.subarray(0, split));
-              await send(Buffer.from("Connection: close\r\n"));
-              await send(response.wire.subarray(split));
-            } else {
-              await send(response.wire);
-            }
-            if (response.file && response.length) {
-              await streamFile(response.file, response.length, send, response.offset);
-            }
-          } finally {
-            await response.file?.close();
-          }
-          if (response.close) break;
         }
-      } catch (error) {
-        if (!(error instanceof RequestParseError) || socket.destroyed) throw error;
-        connection.writing();
-        await send(empty({ status: errorStatus(error.code), close: true }));
-      } finally {
-        connection.closing();
+        try {
+          if (connection.expired) {
+            controller.abort(new Error("Connection closed before response"));
+            return;
+          }
+          const active = request[upload];
+          active?.stream.destroy();
+          connection.writing();
+          if (legacy) response.wire.write("HTTP/1.0", 0, "ascii");
+          // Shutdown can begin after the handler has prepared the response.
+          if ((connection.draining || (active && !active.complete)) && !response.close) {
+            response.close = true;
+            const split = response.wire.indexOf("\r\n\r\n") + 2;
+            await send(response.wire.subarray(0, split));
+            await send(Buffer.from("Connection: close\r\n"));
+            await send(response.wire.subarray(split));
+          } else {
+            await send(response.wire);
+          }
+          if (response.file && response.length) {
+            await streamFile(response.file, response.length, send, response.offset);
+          }
+        } catch (error) {
+          controller.abort(error);
+          throw error;
+        } finally {
+          await response.file?.close();
+        }
+        if (response.close) break;
       }
-      // Flush the final response even when the client already sent FIN.
-      if (!socket.destroyed) socket.destroySoon();
-    },
-  });
+    } catch (error) {
+      if (!(error instanceof RequestParseError) || socket.destroyed) throw error;
+      connection.writing();
+      await send(empty({ status: errorStatus(error.code), close: true }));
+    } finally {
+      connection.closing();
+    }
+    // Flush the final response even when the client already sent FIN.
+    if (!socket.destroyed) socket.destroySoon();
+  }
+
   const close = server.close;
+  let shutdown;
   server.close = () => {
     lifecycle.drain();
-    return close();
+    // Socket close can precede async file cleanup on the forced-close path.
+    shutdown ??= close().then(async () => {
+      await Promise.allSettled(pending);
+    });
+    return shutdown;
   };
   return server;
 }

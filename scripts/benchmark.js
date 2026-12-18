@@ -1,6 +1,7 @@
 import { fork, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createConnection } from "node:net";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +11,17 @@ const request = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
 
 async function serve(engine) {
   let server;
+  // Sample the server, not the parent driving the clients.
+  const delay = monitorEventLoopDelay({ resolution: 10 });
+  process.on("message", command => {
+    if (command === "start") {
+      delay.enable();
+      process.send("ready");
+    } else if (command === "stop") {
+      delay.disable();
+      process.send(delay.count ? (delay.percentile(99) / 1e6).toFixed(3) : "n/a");
+    }
+  });
   if (engine === "Orbyte") {
     const { createServer } = await import("orbyte-server");
     const app = createServer({ host, logger: { info() {}, error: console.error } });
@@ -73,15 +85,23 @@ async function run(engine) {
       Array.from({ length: concurrency }, () => client(port, count, samples))
     );
     await batch(125, []);
+    async function measure(command) {
+      const reply = once(child, "message", { signal: AbortSignal.timeout(5000) });
+      child.send(command);
+      return (await reply)[0];
+    }
+    if (!python) await measure("start");
     const samples = [];
     const start = performance.now();
     await batch(625, samples);
     const elapsed = performance.now() - start;
+    const loop = python ? "n/a" : await measure("stop");
     samples.sort((a, b) => a - b);
     return {
       engine, requests: samples.length,
       "requests/s": Math.round(samples.length * 1000 / elapsed),
       "p95 ms": samples[Math.ceil(samples.length * 0.95) - 1].toFixed(3),
+      "loop p99 ms": loop,
     };
   } finally {
     if (python) child.kill();

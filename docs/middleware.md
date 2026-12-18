@@ -37,7 +37,9 @@ does not guarantee the client has received bytes.
   It preserves `req.rawBody`. Zero bytes leave `req.body` undefined.
   Whitespace alone returns 400. Other media types pass through unchanged.
   The default is 1 MiB. Set [maxBodyBytes](configuration.md) separately
-  because the parser buffers the request before middleware runs.
+  to bound all bodies. With [streaming](api.md#streaming-uploads), JSON
+  middleware checks the declared length before reading and counts decoded
+  bytes while consuming. Place it before any other reader of that stream.
 - `cors({ origins, allowedHeaders })` enables cross-origin sharing without
   credentials. Defaults are `"*"` and `["Content-Type"]`. Supply an array
   of exact HTTP or HTTPS origins without trailing slashes to restrict it.

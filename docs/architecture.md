@@ -75,6 +75,12 @@ lets active responses finish and enforces `shutdownTimeoutMs` (5000 by default).
 
 ### Performance and reliability
 
+`npm run benchmark` measures server event-loop p99 with a 10 ms sampling
+interval during the measured batch. The client runs separately. Interpret
+these values relative to the sampling interval. Python has no Node histogram.
+The default workload uses small GET responses. It does not measure JSON or
+upload processing. Parsing and JSON conversion run on the event loop.
+
 Each response write has a 30 second deadline (`writeTimeoutMs`, environment
 variable `ORBYTE_WRITE_TIMEOUT_MS`). Zero disables it. The clock restarts for
 each file chunk, so a progressing download can take longer. A stalled write
@@ -154,7 +160,8 @@ and the registered pattern in `req.route`. Global functions registered with
 `app.use(...functions)` run in registration order before route functions,
 including for automatic HTTP replies. A route takes its path followed by
 one or more functions. The last function usually prepares the response.
-Parser failures occur before middleware.
+Buffered requests finish parsing before middleware. With opt-in streaming,
+body errors can occur during consumption. See [streaming uploads](api.md#streaming-uploads).
 
 Use `await next()` to continue and run cleanup in reverse order. To stop,
 prepare a response and return. Calling next twice or after a response is
@@ -213,7 +220,7 @@ Register handlers with `app.get`, `app.post`, `app.put`, `app.patch`, `app.delet
 `app.head` and `app.options`. Each accepts a path and a handler and returns
 the app. The handler receives the parsed request and reply. `req.params`
 contains decoded captures or an empty object. `req.query` is URLSearchParams
-and `req.body` starts as a Buffer. HEAD fallback preserves `req.method`.
+and `req.body` starts as a Buffer by default. HEAD fallback preserves `req.method`.
 
 The response methods below also support `res.status(201).json(value)`.
 An explicit status in the final helper options takes priority. `res.send`
@@ -376,6 +383,7 @@ can produce 413, 414, 431, 501 or 505. Handler exceptions and missing or
 duplicate replies produce an empty 500. The server closes after these errors.
 For `Expect: 100-continue`, the listener sends 100 after validating framing
 and declared size if a body is pending and no body bytes have arrived.
+In streaming mode it waits for the first read so middleware can reject early.
 Other expectations receive 417. The request deadline continues to run.
 
 ### HTTP connection states
@@ -558,7 +566,8 @@ The request contains `method`, `target`, `path`, `version`, `rawQuery`, `query`,
 `headers`, `body`, `trailers` and `close`. The original query is preserved in
 `rawQuery`. The decoded `URLSearchParams` view treats plus as space and retains
 repeated keys via `request.query.getAll("id")`. Headers and trailers remain
-separate Maps. The body is a Buffer.
+separate Maps. The default body is a Buffer. Streaming requests expose
+`req.stream` instead when the declared framing requires further reading.
 
 ## Request-line parser
 

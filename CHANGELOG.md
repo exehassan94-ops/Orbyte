@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add optional [streaming uploads](docs/api.md#streaming-uploads) and keep buffered requests as the default.
+- Respect socket drain, cancel failed response writes and await HTTP cleanup during shutdown.
+- Add server event-loop delay to the local benchmark.
+
 - Add [HTTP conformance tests](docs/conformance.md) for twelve protocol areas.
 - Return 400 for indeterminate transfer lengths and 501 for unsupported CONNECT tunnels.
 - Ignore HTTP/1.0 100-continue and handle later HTTP/1.x minors as 1.1.

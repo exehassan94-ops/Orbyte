@@ -53,7 +53,7 @@ export class RequestParser {
   }
 
   // Return at most one request. The caller controls when to consume the remainder.
-  push(chunk) {
+  push(chunk, emit) {
     this.needsContinue = false;
     if (this.#closed) throw new RequestParseError(new RequestLineError("PARSER_CLOSED"));
     if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected a Buffer");
@@ -92,15 +92,20 @@ export class RequestParser {
         // Only signal after validating framing and declared body length.
         // RFC 9110 §10.1.1 requires ignoring 100-continue for HTTP/1.0.
         waitingForContinue = !legacy && !!expectations && !chunk.length;
+        if (emit && this.#stage.pending) {
+          this.needsContinue = waitingForContinue;
+          this.#request.trailers = new Map();
+          return { request: this.#request, remainder: chunk, streaming: true };
+        }
       }
       // Even an empty remainder completes a zero-length body.
-      const result = this.#stage.push(chunk);
+      const result = this.#stage.push(chunk, emit);
       if (!result) {
         this.needsContinue = waitingForContinue;
         return null;
       }
       const request = this.#request;
-      request.body = result.body;
+      if (!emit || !request.trailers) request.body = result.body;
       request.trailers = result.trailers ?? new Map();
       this.#stage = this.#request = undefined;
       this.#closed = request.close;

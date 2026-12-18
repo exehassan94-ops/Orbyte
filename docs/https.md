@@ -36,6 +36,17 @@ check `https://localhost:8443/` and expect `Ready`. For a private CA,
 use `curl --cacert path/to/ca.pem https://localhost:8443/` with the
 appropriate CA file. On Windows use `curl.exe`. Keep verification enabled.
 
+## TLS profile
+
+The listener requires at least TLS 1.3 and uses the Node/OpenSSL default
+cipher policy. Clients offering ALPN must include HTTP/1.1. The server
+does not offer HTTP/2. It loads one certificate chain for the listener.
+SNI does not select different certificates. Use a chain covering every
+served hostname. There is no built-in client certificate authentication
+or live certificate rotation. Replace the certificate and key together
+and restart the listener. Pending handshakes use the same connection
+pool as established requests.
+
 ## Operational checks
 
 - Missing or unreadable files, invalid leaf dates and key mismatches reject

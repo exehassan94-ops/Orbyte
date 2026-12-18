@@ -52,27 +52,29 @@ export class ChunkDecoder {
     }
   }
 
-  #copyData(input, offset) {
+  #copyData(input, offset, emit) {
     const count = Math.min(input.length - offset, this.#remaining);
     const needed = this.#received + count;
-    if (needed > this.#body.length) {
+    if (emit) {
+      emit(input, offset, count);
+    } else if (needed > this.#body.length) {
       const capacity = Math.min(this.#limit, Math.max(needed, this.#body.length * 2));
       const next = Buffer.alloc(capacity);
       this.#body.copy(next, 0, 0, this.#received);
       this.#body = next;
     }
-    input.copy(this.#body, this.#received, offset, offset + count);
+    if (!emit) input.copy(this.#body, this.#received, offset, offset + count);
     this.#received = needed;
     this.#remaining -= count;
     if (!this.#remaining) this.#state = "delimiter";
     return count;
   }
 
-  push(input) {
+  push(input, emit) {
     let offset = 0;
     while (offset < input.length) {
       if (this.#state === "data") {
-        offset += this.#copyData(input, offset);
+        offset += this.#copyData(input, offset, emit);
         continue;
       }
 

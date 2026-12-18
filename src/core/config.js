@@ -15,6 +15,9 @@ function integer(value, source, fallback, min, max = Number.MAX_SAFE_INTEGER) {
 
 export function resolveConfig(options = {}) {
   const { env = false, limits = {}, ...config } = options;
+  if (config.streamBodies !== undefined && typeof config.streamBodies !== "boolean") {
+    throw new TypeError("streamBodies must be a boolean");
+  }
   const source = env === true ? process.env : env === false ? {} : env;
   if (!source || typeof source !== "object" || Array.isArray(source)) {
     throw new TypeError("Expected env to be a boolean or environment object");

@@ -45,27 +45,33 @@ export class BodyParser {
     }
   }
 
-  push(chunk) {
+  get pending() {
+    return !this.#closed && (!!this.#decoder || this.#received < this.#expected);
+  }
+
+  push(chunk, emit) {
     if (this.#closed) throw new BodyError("PARSER_CLOSED");
     if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected a Buffer");
 
     if (this.#decoder) {
       this.#closed = true;
-      const result = this.#decoder.push(chunk);
+      const result = this.#decoder.push(chunk, emit);
       if (!result) this.#closed = false;
       return result;
     }
 
     const take = Math.min(chunk.length, this.#expected - this.#received);
     const needed = this.#received + take;
-    if (needed > this.#bytes.length) {
+    if (emit) {
+      if (take) emit(chunk, 0, take);
+    } else if (needed > this.#bytes.length) {
       // Grow geometrically for fragmented reads, capped at the declared length.
       const capacity = Math.max(needed, this.#bytes.length * 2);
       const next = Buffer.alloc(Math.min(capacity, this.#expected));
       this.#bytes.copy(next, 0, 0, this.#received);
       this.#bytes = next;
     }
-    chunk.copy(this.#bytes, this.#received, 0, take);
+    if (!emit) chunk.copy(this.#bytes, this.#received, 0, take);
     this.#received = needed;
     if (needed < this.#expected) return null;
 

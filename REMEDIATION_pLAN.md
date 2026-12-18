@@ -42,9 +42,9 @@ Each row uses targeted tests plus tests/performance/reliability.test.js, npm tes
 
 - **P0.7 VERIFIED** CONFIRMED src/http/http-server.js write queued an entire buffered reply. It now submits at most 64 KiB at once under one deadline. tests/performance/reliability.test.js covers byte accuracy, a stalled reader and connection release. Focused 36, full 214 passed. Build, package, types passed. 2,096 req/s, p95 23.424. Alternating isolated comparisons using reconstructed pre-P0 code and current code gave before 3,120 and 1,564 versus after 4,891 and 8,378 req/s. Too variable for performance claims. Reviewed. No new configuration. See docs/configuration.md for shared caps and memory limitations.
 
-- **P0.8 PARTIAL** Windows x64 only. src/security/path-validator.js createPathResolver and createAssetCheck enforce path and inventory identity. src/static/static-server.js sendAsset validates the opened handle. tests/integration/static-server.test.js now checks Unicode spellings and pathname replacement after validation using a real open handle. Focused 36, full 216 passed. Build, package, types passed. 12,162 req/s, p95 3.172. Test-only diff reviewed. Keep assets read-only during streams. Linux still requires CI or another host (no local WSL or Docker). No claim of safety for concurrently writable roots.
+- **P0.8 VERIFIED** src/security/path-validator.js createPathResolver and createAssetCheck enforce path and inventory identity. src/static/static-server.js sendAsset validates the opened handle. tests/integration/static-server.test.js checks Unicode spellings and pathname replacement. Focused 36, full 216 passed. Build, package, types passed. 12,162 req/s, p95 3.172. Linux and Windows CI passed at 88f2238. Keep assets read-only during streams.
 
-### Reproduction and remaining gate
+### P0 reproduction
 
 From the root, use npm ci with --ignore-scripts in the root, playground and tests/types. Run node --test --test-concurrency=2 with the files below plus tests/performance/reliability.test.js. Then run the four validation commands above. Paths below are relative to tests/ and use the .test.js suffix.
 
@@ -59,7 +59,7 @@ From the root, use npm ci with --ignore-scripts in the root, playground and test
 | P0.7 | unit/config, integration/features, integration/large-body, security/https, integration/file-stream |
 | P0.8 | security/path-validator, security/hardening, integration/static-server, integration/file-stream |
 
-Final Windows result was 216 passed, 0 failed, 0 skipped. No dependency or public API additions in P0. See docs/conformance.md for historical Phase 13 counts. The checklist and reports were updated after validation. Run the existing GitHub Actions matrix on this revision before marking P0.8 verified. P1 through P3 remain pending.
+Final P0 Windows result was 216 passed, 0 failed, 0 skipped. No dependency or public API additions in P0. See docs/conformance.md for historical Phase 13 counts. All six GitHub Actions matrix jobs passed at 88f2238. P1 results below are local unless indicated.
 
 Progress Rules
 
@@ -84,17 +84,24 @@ P0 — Critical: HTTP Correctness and Security
 - [x] P0.5 — Ensure reliable connection lifecycle management and cleanup.
 - [x] P0.6 — Ensure HTTP pipelining preserves response order.
 - [x] P0.7 — Enforce request, header, body, and connection resource limits.
-- [ ] P0.8 — Secure static file serving against path traversal and related filesystem attacks.
+- [x] P0.8 — Static file checks passed on [Ubuntu and Windows, Node 22/24/26](https://github.com/exehassan94-ops/Orbyte/actions/runs/50309951619) at 88f2238. Trusted read-only roots still required.
 
 P1 — High: Reliability and Networking
 
-- [ ] P1.1 — Implement bounded-memory request-body streaming.
-- [ ] P1.2 — Handle socket backpressure correctly.
-- [ ] P1.3 — Implement appropriate request, header, body, and idle timeouts.
-- [ ] P1.4 — Handle client disconnects and request cancellation safely.
-- [ ] P1.5 — Implement graceful server shutdown.
-- [ ] P1.6 — Review and harden TLS configuration.
-- [ ] P1.7 — Prevent blocking operations from degrading the event loop.
+- [x] P1.1 — Implement bounded-memory request-body streaming.
+  - Opt-in streamBodies exposes a single-use readable body via src/http/upload.js. Request listener and parsers emit bounded blocks under existing limits. Middleware json retains its own limit. Fixed socket error cancellation racing close. Config, types and consumer updated. tests/integration/streaming.test.js covers concurrency, framing, cancellation, deadlines and early rejection. 40 focused, 224 full, build, offline package and strict types passed. 2,728 req/s, p95 11.488 ms. Default buffered behavior retained.
+- [x] P1.2 — Handle socket backpressure correctly.
+  - src/http/http-server.js write waits for the callback and drain when necessary. Cleanup detaches both listeners. Added a real buffered reset in tests/performance/reliability.test.js. 38 focused, 225 full, build, package and types passed. 2,678 req/s, p95 12.725 ms. Existing deadlines and static read sizes retained.
+- [x] P1.3 — Implement appropriate request, header, body, and idle timeouts.
+  - src/http/upload.js now rejects expired reads instead of returning apparent EOF. tests/integration/streaming.test.js verifies interrupted uploads and independent peers. Shared absolute read, handler, idle, write, handshake and shutdown deadlines retained. 42 focused and 226 full passed with build, package and strict types. 1,101 req/s, p95 34.543 ms.
+- [x] P1.4 — Handle client disconnects and request cancellation safely.
+  - Extended src/http/http-server.js cancellation to failed response writes and file delivery. tests/performance/reliability.test.js verifies abort on reset. tests/integration/streaming.test.js checks completed signals remain independent. 29 focused and 227 full passed, including build, package and types. 12,375 req/s, p95 2.804 ms. User work still requires cooperative cancellation.
+- [x] P1.5 — Implement graceful server shutdown.
+  - src/http/http-server.js tracks HTTP tasks until cleanup, including after forced socket closure. tests/integration/connection-lifecycle.test.js verifies repeated shutdown, handler abort and release of a real prepared file. 46 focused and 228 full passed with build, package and types. 9,214 req/s, p95 4.088 ms. File cleanup may finish after the network grace deadline.
+- [x] P1.6 — Review and harden TLS configuration.
+  - src/security/tls-server.js reads the certificate before loading private key bytes so a failed certificate read cannot orphan a concurrent key read. tests/security/https.test.js adds missing-certificate, ALPN negotiation and concurrent failure cleanup. 25 focused and 230 full passed with build, package and types. 9,270 req/s, p95 4.835 ms. Single certificate and TLS 1.3 policy unchanged.
+- [x] P1.7 — Prevent blocking operations from degrading the event loop.
+  - scripts/benchmark.js samples server-side delay during measured batches. No synchronous filesystem calls found in src. Request parsing, route matching and JSON operations still run on the main thread. 26 focused plus 230 full passed with build, package and types. 10,350 req/s, p95 4.251 ms, event-loop p99 16.245 ms at 10 ms resolution. Node reference 29,692 req/s, p95 1.072 ms, event-loop p99 11.551 ms. One Windows sample does not justify workers or demonstrate production capacity.
 
 P2 — Medium: API and Operational Reliability
 
