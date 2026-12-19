@@ -9,7 +9,7 @@ const examples = [
   ["JSON", "/health", "/health", 'res.json({ status: "ok" });'],
 ];
 
-function Editor({ children, code }) {
+function Editor({ children, code, copyTarget }) {
   const [label, setLabel] = useState("Copy");
   const timer = useRef();
   const source = useRef();
@@ -41,7 +41,9 @@ function Editor({ children, code }) {
     <div className="editor">
       <div className="toolbar">
         {children}
-        <button data-copy="" onClick={copy}><Icon name="copy" /><span aria-live="polite">{label}</span></button>
+        <button data-copy="" aria-label={label + " " + copyTarget} onClick={copy}>
+          <Icon name="copy" /><span aria-live="polite">{label}</span>
+        </button>
       </div>
       <pre tabIndex={0} aria-label={code === commands ? "Terminal commands" : "JavaScript example"}><code ref={source} id={code === commands ? undefined : "source"}>{
         code.split(/("[^"]*"|\b(?:import|from|const|await)\b)/g).map((token, index) => {
@@ -63,7 +65,7 @@ export function Documentation() {
             <h3>01 &nbsp; Install Orbyte</h3>
             <p>Use Node.js 22 or later. Run this command in your project directory. Using TypeScript? See the <a href="https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#typescript">typed handler example</a>.</p>
           </div>
-          <Editor code={commands}>Terminal</Editor>
+          <Editor code={commands} copyTarget="Orbyte installation command">Terminal</Editor>
         </div>
         <div className="two guide">
           <div>
@@ -108,7 +110,7 @@ await app.listen(8080);`;
           <p>Save an example as <code>app.mjs</code> in your project directory. Run <code>node app.mjs</code> and open the path below.</p>
           <code id="endpoint" aria-live="polite">GET {endpoint}</code>
         </div>
-        <Editor code={code}>
+        <Editor code={code} copyTarget="JavaScript example">
           <div className="modes" role="group" aria-label="Examples">
             {examples.map(([name], index) => (
               <button key={name} aria-pressed={mode === index} onClick={() => setMode(index)}>{name}</button>

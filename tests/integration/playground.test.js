@@ -173,6 +173,10 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.equal((await fetch(base, { method: "DELETE" })).status, 405);
   assert.equal((await fetch(base, { method: "POST", body: "data" })).status, 413);
   const html = await page.text();
+  const copyButtons = html.match(/<button\b[^>]*\bdata-copy=""[^>]*>/g) ?? [];
+  assert.equal(copyButtons.length, 2);
+  assert.match(copyButtons[0], /aria-label="Copy Orbyte installation command"/);
+  assert.match(copyButtons[1], /aria-label="Copy JavaScript example"/);
   const roadmap = html.match(/<section[^>]*id="roadmap"[^>]*>([\s\S]*?)<\/section>/)?.[1];
   assert.ok(roadmap);
   assert.match(html, /npm install orbyte-server/);
