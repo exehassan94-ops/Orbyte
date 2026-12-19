@@ -40,7 +40,7 @@ function schema(page, origin) {
   return { "@context": "https://schema.org", ...breadcrumb };
 }
 
-export function metadata(page, origin) {
+export function metadata(page, origin, script) {
   const url = new URL(page.path, origin).href;
   const image = new URL("/assets/brand/orbyte-banner.png", origin).href;
   const alt = "Orbyte server logo and Build Web Servers Your Way banner";
@@ -62,7 +62,7 @@ export function metadata(page, origin) {
     }),
     '<script type="application/ld+json">' + data + '</script>',
   ];
-  if (page === home) tags.push('<script type="module" src="app.js"></script>');
+  if (page === home) tags.push('<script type="module" src="' + script + '"></script>');
   return tags.join("\n  ");
 }
 

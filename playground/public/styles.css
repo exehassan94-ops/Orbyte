@@ -28,6 +28,12 @@ header { position: sticky; top: 0; background: var(--bg); z-index: 5; border-bot
 .bar { height: calc(var(--bar) - 1px); justify-content: space-between; position: relative }
 .brand { gap: 10px; font: 950 23px/1 "Arial Black", Arial, sans-serif; letter-spacing: -.055em; width: fit-content }
 .brand img { width: 51px; height: auto }
+.missing { min-height: 100svh; display: grid; align-content: center; gap: 1rem }
+.missing > .brand { margin-bottom: 2rem }
+.missing > p:first-of-type { color: var(--lime); font-family: var(--mono) }
+.missing > h1 { font-size: clamp(2.25rem, 7vw, 5rem); line-height: 1.1; margin: 0 }
+.missing > p { margin: 0 }
+.missing > .actions { flex-wrap: wrap; gap: 1.5rem }
 nav { position: absolute; left: 50%; transform: translateX(-50%); gap: clamp(24px, 3.1vw, 52px); font-size: 15px }
 nav a { color: #b9beb6; position: relative }
 nav a[aria-current] { color: var(--lime) }
@@ -138,8 +144,8 @@ footer .icon { vertical-align: middle }
 .trail i:nth-child(n+7) { opacity: .6 }
 .trail i:nth-child(n+10) { opacity: .4 }
 @media (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference) {
-  body { cursor: url("assets/cursor.svg") 18 18, auto }
-  a, button, summary { cursor: url("assets/cursor.svg") 18 18, pointer }
+  body { cursor: url("/assets/cursor.svg") 18 18, auto }
+  a, button, summary { cursor: url("/assets/cursor.svg") 18 18, pointer }
   .detail h3 { animation: arrive .25s ease-out }
   @keyframes arrive { from { opacity: .45; transform: translateY(6px) } }
 }

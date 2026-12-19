@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
@@ -183,7 +184,9 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.equal((await fetch(base, { method: "DELETE" })).status, 405);
   assert.equal((await fetch(base, { method: "POST", body: "data" })).status, 413);
   const html = await page.text();
-  const clientBundle = await (await fetch(base + "/app.js")).text();
+  const script = html.match(/<script type="module" src="(\/bundles\/app-[a-f0-9]{24}\.js)"/);
+  assert.ok(script);
+  const clientBundle = await (await fetch(base + script[1])).text();
   assert.ok(clientBundle.includes(project.npm + "/v/" + manifest.version));
   assert.ok(clientBundle.includes(project.repository + "/releases/tag/v" + manifest.version));
   assert.ok(!clientBundle.includes(manifest.scripts["test:soak"]));
@@ -222,7 +225,6 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.ok(footer.includes('href="https://github.com/exehassan94-ops/Orbyte"'));
   assert.match(html, /<footer\b[^>]*>[\s\S]*href="LICENSE\.txt">MIT License<\/a>[\s\S]*<\/footer>/);
   assert.match(html, /<h1 id="headline">/);
-  assert.match(html, /<script type="module" src="app.js"/);
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
@@ -230,7 +232,7 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
     .map((match) => match[1]).filter((path) => new URL(path, base).origin === base));
   assert.ok(assets.has("assets/server.svg"));
   assert.ok(assets.has("/assets/brand/orbyte-favicon.png"));
-  assert.ok(assets.has("/styles.css"));
+  assert.ok([...assets].some(path => /^\/bundles\/styles-[a-f0-9]{24}\.css$/.test(path)));
   assert.doesNotMatch(html, /<img\b[^>]*src="[^"]+\.png"/i);
   assert.ok(assets.has("LICENSE.txt"));
   assert.ok(assets.has("notices.txt"));
@@ -240,6 +242,10 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     const data = await response.text();
     assert.ok(data.length > 0);
+    if (path.startsWith("/bundles/")) {
+      const hash = createHash("sha256").update(data).digest("hex").slice(0, 24);
+      assert.ok(path.includes("-" + hash + "."));
+    }
     if (path === "notices.txt") {
       for (const name of ["react", "react-dom", "scheduler"]) {
         assert.ok(data.includes(name + "\n\nMIT License"));
@@ -252,7 +258,16 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const missing = await fetch(base + "/server.js");
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("x-frame-options"), "DENY");
-  await missing.text();
+  assert.equal(missing.headers.get("x-robots-tag"), "noindex");
+  assert.equal(missing.headers.get("cache-control"), "no-store");
+  const errorPage = await missing.text();
+  assert.match(errorPage, /<h1>Page not found<\/h1>/);
+  assert.match(errorPage, /href="\/docs\/"/);
+  assert.match(errorPage, /name="robots" content="noindex"/);
+  assert.equal(errorPage, await readFile(new URL("../../playground/dist/404.html", import.meta.url), "utf8"));
+  const absent = await fetch(base + "/bundles/app-000000000000000000000000.js", { method: "HEAD" });
+  assert.equal(absent.status, 404);
+  assert.equal(await absent.text(), "");
 });
 
 test("only explicit website outputs can be requested", () => {

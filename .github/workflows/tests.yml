@@ -19,6 +19,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24, 26]
+        include:
+          - os: macos-latest
+            node: 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +31,9 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install website dependencies
         run: npm --prefix playground ci --include=dev --ignore-scripts --no-audit --no-fund
+      - name: Use OpenSSL for local TLS fixtures
+        if: runner.os == 'macOS'
+        run: echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
       - name: Validate release metadata
         run: npm run check:release
       - name: Build production website
@@ -41,6 +47,9 @@ jobs:
           done
       - name: Run regression tests
         run: npm test
+      - name: Exercise the website in Chrome
+        if: matrix.node == 24 && runner.os == 'Linux'
+        run: node scripts/browser.js
       - name: Verify offline package installation
         if: matrix.node != 22
         run: npm run test:package
@@ -50,3 +59,20 @@ jobs:
       - name: Verify offline installation and TypeScript declarations
         if: matrix.node == 22
         run: npm run test:types
+
+  proxies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install proxy binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nginx haproxy
+      - name: Check HTTP interoperability
+        run: node scripts/check-proxies.js

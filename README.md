@@ -96,7 +96,7 @@ npm run dev
 See [installation prerequisites](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/installation.md), the
 [website guide](https://github.com/exehassan94-ops/Orbyte/blob/main/playground/README.md) and [contributing guide](https://github.com/exehassan94-ops/Orbyte/blob/main/CONTRIBUTING.md).
 [GitHub Actions](https://github.com/exehassan94-ops/Orbyte/actions/workflows/tests.yml)
-tests Node.js 22, 24 and 26 on Linux and Windows.
+tests Node.js 22, 24 and 26 on Linux and Windows, plus Node.js 24 on macOS.
 
 ## License
 

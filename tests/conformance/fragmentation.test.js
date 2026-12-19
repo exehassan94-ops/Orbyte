@@ -62,6 +62,61 @@ test("seeded fragmentation preserves repeated field order and exact body boundar
   }
 });
 
+// Generate valid messages from known values, then vary transport boundaries
+// independently from HTTP chunk boundaries. Never connect to a live target.
+test("generated uploads round-trip across arbitrary TCP and HTTP chunk boundaries", t => {
+  const start = Number(process.env.ORBYTE_CASE_SEED ?? 0);
+  const count = Number(process.env.ORBYTE_CASE_COUNT ?? 128);
+  assert.ok(Number.isSafeInteger(start) && start >= 0 && start <= 0xffffffff);
+  assert.ok(Number.isSafeInteger(count) && count > 0 && count <= 100000);
+  t.diagnostic("ORBYTE_CASE_SEED=" + start + " ORBYTE_CASE_COUNT=" + count);
+  for (let i = 0; i < count; i++) {
+    const seed = (start + i) >>> 0;
+    try {
+      checkUpload(seed);
+    } catch (cause) {
+      throw new Error("Replay with ORBYTE_CASE_SEED=" + seed + " ORBYTE_CASE_COUNT=1", { cause });
+    }
+  }
+});
+
+function checkUpload(seed) {
+  const pick = random(seed);
+  const method = ["POST", "PUT", "PATCH"][seed % 3];
+  const path = "/uploads/" + seed;
+  const body = Buffer.alloc(pick(1025));
+  for (let i = 0; i < body.length; i++) body[i] = pick(256);
+  const chunked = seed % 2 === 0;
+  const framing = chunked ? "Transfer-Encoding: chunked" : "Content-Length: " + body.length;
+  const head = message(method + " " + path + "?part=1&part=2", framing + "\r\n");
+  const parts = [Buffer.from(head)];
+  if (chunked) {
+    for (let i = 0; i < body.length;) {
+      const part = body.subarray(i, i + 1 + pick(128));
+      parts.push(Buffer.from(part.length.toString(16) + "\r\n"), part, Buffer.from("\r\n"));
+      i += part.length;
+    }
+    parts.push(Buffer.from("0\r\n\r\n"));
+  } else {
+    parts.push(body);
+  }
+  const wire = Buffer.concat(parts);
+  const parser = new RequestParser();
+  let result;
+  for (let i = 0; i < wire.length;) {
+    const fragment = wire.subarray(i, i + 1 + pick(96));
+    i += fragment.length;
+    result = parser.push(fragment);
+    assert.equal(Boolean(result), i === wire.length);
+  }
+  assert.equal(result.remainder.length, 0);
+  assert.equal(result.request.method, method);
+  assert.equal(result.request.path, path);
+  assert.deepEqual(result.request.query.getAll("part"), ["1", "2"]);
+  assert.deepEqual(result.request.body, body);
+  parser.end();
+}
+
 test("ambiguous framing cannot dispatch queued requests under concurrency", async t => {
   const calls = [];
   const { exchange } = await listen(t, app => app.post("/", (_, res) => {

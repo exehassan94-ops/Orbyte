@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { createServer } from "../src/index.js";
 import { createStaticHandler } from "../src/static/static-server.js";
 import { websiteConfig } from "./listener.js";
@@ -9,6 +10,10 @@ const { buildOnStart, host, port } = websiteConfig(process.env, process.argv[2])
 if (buildOnStart) await import("./build.js");
 
 const root = fileURLToPath(new URL("./dist/", import.meta.url));
+const missing = await readFile(new URL("./dist/404.html", import.meta.url), "utf8");
+const home = await readFile(new URL("./dist/index.html", import.meta.url), "utf8");
+// Only allow bundles referenced by this build, even if older files remain.
+const bundles = new Set(Array.from(home.matchAll(/(?:src|href)="(\/bundles\/(?:app-[a-f0-9]{24}\.js|styles-[a-f0-9]{24}\.css))"/g), m => m[1]));
 const serve = await createStaticHandler(root);
 const app = createServer({
   host, port, limits: { maxBodyBytes: 0 },
@@ -32,7 +37,11 @@ app.use((req, res) => {
   if (canonical) {
     return res.redirect(canonical + (req.rawQuery == null ? "" : "?" + req.rawQuery), 308);
   }
-  if (!isPublished(req.path)) return res.empty({ status: 404 });
+  if (!isPublished(req.path) && !bundles.has(req.path)) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex");
+    return res.html(missing, { status: 404 });
+  }
   if (req.path.endsWith(".html") || ["/LICENSE.txt", "/notices.txt"].includes(req.path)) {
     res.setHeader("X-Robots-Tag", "noindex");
   }

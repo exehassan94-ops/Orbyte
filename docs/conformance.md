@@ -13,6 +13,27 @@ to include the existing integration, security and reliability tests.
 Each row corresponds to a numbered file in [tests/conformance](../tests/conformance/).
 For example, run `node --test tests/conformance/06-head.test.js` to isolate HEAD.
 
+## Generated request checks
+
+Every normal run includes 128 deterministic upload examples. The extended
+reliability workflow runs daily at 02:23 UTC or on manual dispatch. It checks
+50,000 valid uploads with a fresh starting seed, varying methods, binary data,
+HTTP chunk sizes and TCP splits independently. These in-memory property tests
+check decoded values and message boundaries. They do not measure parser
+coverage or establish security assurance.
+
+Replay one case with the seed printed on failure, for example in PowerShell:
+
+```powershell
+$env:ORBYTE_CASE_SEED = "42"
+$env:ORBYTE_CASE_COUNT = "1"
+node --test tests/conformance/fragmentation.test.js
+Remove-Item Env:ORBYTE_CASE_SEED, Env:ORBYTE_CASE_COUNT
+```
+
+See also [proxy interoperability](proxy-tests.md), [browser tests](../playground/README.md)
+and [soak testing](release.md).
+
 ## Phase 13 local results
 
 The counts below describe the original Phase 13 run. The

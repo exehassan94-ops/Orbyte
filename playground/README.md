@@ -1,5 +1,22 @@
 # Orbyte introductory website
 
+## Browser regression checks
+
+With Google Chrome installed, run `npm --prefix playground ci`,
+`npm --prefix playground run build` and `node scripts/browser.js` from the
+repository root. Set `CHROME_BIN` to the Chrome executable if it is outside
+the standard Windows installation or unavailable as `google-chrome` on PATH.
+
+The check serves the built files on loopback using Orbyte and a temporary
+Chrome profile. It checks all published pages in 390 and 1440 pixel frames,
+and the 404 template, including heading count, stylesheet loading, horizontal overflow and
+documentation breadcrumbs. It exercises React stage and example selection,
+checks Copy button labels and tests opening and dismissing mobile navigation.
+This exercises browser behavior without comparing screenshots or modifying
+the published build. Run the build again after changing the website.
+
+## Local preview
+
 From the repository root, run the following commands.
 
 ```sh
@@ -35,6 +52,14 @@ navigation and assets through Orbyte's HTTP engine.
 The public site uses Render's free static CDN. Build from the repository root
 with the command in [render.yaml](../render.yaml) and publish only
 `playground/dist`. Keep the root directory blank and avoid a catch-all rewrite.
+
+The build fingerprints JavaScript and CSS under `/bundles/`. Apply the
+`Cache-Control: public, max-age=31536000, immutable` rule in `render.yaml`
+only to `/bundles/*`. For manually configured services, mirror the rule in
+the Render dashboard. Leave HTML and stable URLs revalidatable. Local Orbyte
+previews intentionally revalidate assets and allow only current bundle paths.
+After deployment check the live bundle headers and confirm an unknown URL
+returns HTTP 404 with the generated `404.html` page and working recovery links.
 The existing site is managed manually. Do not create a duplicate Blueprint.
 Keep the workspace on Hobby without a card and monitor included usage.
 

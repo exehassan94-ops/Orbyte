@@ -46,13 +46,22 @@ tagged manifest and npm latest version. This checks metadata, not artifact ident
    examples, benchmark code, keys, environment files and website assets out.
    Verify that the README links to the online guides for archive users.
 
-## Reliability checks for v0.3.0
+## Reliability checks
 
-Run `npm run test:soak -- 180` on an idle machine. After 20 warmup rounds,
-each round sends 48 parallel keep-alive GETs and one new connection with
-Connection close, then waits 25 ms. The client and server share a process.
-After forced GC, growth of 16 MiB or more in either heap use or ArrayBuffers
-fails the check. Shutdown must leave zero tracked connections.
+Run `npm run test:soak -- 180` on an idle machine or use
+`npm run test:soak -- 1800` for a 30-minute CI run. After 20 warmup rounds,
+each round sends 48 parallel keep-alive GETs and verifies a 64 KiB streamed
+download on a fresh connection, then waits 25 ms. Each JSON log line records
+elapsed milliseconds, rounds, tracked connections and memory in bytes.
+After forced GC, growth of 16 MiB or more over baseline in heap use,
+external memory or ArrayBuffers fails the check. These counters overlap.
+Samples run every 15 seconds (quarter intervals for runs below a minute)
+and at completion. Only the persistent clients and at most one closing
+download may remain at each sample. Shutdown must leave zero connections.
+The client and server share a process. A passing run cannot exclude slower
+leaks or isolate allocation sources. RSS is diagnostic only.
+
+### Historical v0.3.0 measurements with empty responses
 
 Windows x64, Node 26.15.0, TCP loopback, default limits. The 60 s and 180 s
 runs completed 1,681 and 5,038 measured rounds respectively. In the longer
