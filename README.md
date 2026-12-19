@@ -1,6 +1,6 @@
 # ORBYTE
 
-Current release **v0.3.1**. See the [release notes](https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.3.1).
+Current release **v0.3.1**. [Release notes](https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.3.1)
 
 [![npm version](https://img.shields.io/npm/v/orbyte-server?color=B6F500&labelColor=101211)](https://www.npmjs.com/package/orbyte-server)
 [![MIT license](https://img.shields.io/badge/license-MIT-B6F500?labelColor=101211)](https://github.com/exehassan94-ops/Orbyte/blob/main/LICENSE)
@@ -50,7 +50,8 @@ Port strings must contain only decimal digits and represent a value from 0 to 65
 
 ## Static files
 
-Starting with v0.2.0, import `createStaticHandler` from `orbyte-server`.
+Import `createStaticHandler` from `orbyte-server`. Static GET and HEAD requests
+honor `If-Match` and `If-Unmodified-Since` before cache and range checks.
 See the [static file guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/static-files.md)
 for serving a trusted directory and refreshing it without restarting.
 
@@ -65,6 +66,7 @@ See the [typed handler example](https://github.com/exehassan94-ops/Orbyte/blob/m
 | Task | Guide |
 | --- | --- |
 | Define routes and read requests | [API reference](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md) · [Routing](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md) |
+| Stream uploads and cancel pending work | [Streaming uploads](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#streaming-uploads) · [Middleware flow](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/middleware.md#flow) |
 | Parse JSON, log requests or enable CORS | [Middleware](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/middleware.md) · [JSON endpoint](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/getting-started.md) |
 | Configure TLS | [HTTPS](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/https.md) |
 | Set limits and handle failures | [Configuration](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/configuration.md) · [Errors](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/error-handling.md) · [Troubleshooting](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/troubleshooting.md) |

@@ -15,8 +15,9 @@ For example, run `node --test tests/conformance/06-head.test.js` to isolate HEAD
 
 ## Phase 13 local results
 
-The counts below describe the original Phase 13 run. The subsequent
-[remediation log](../REMEDIATION_pLAN.md) includes the expanded tests.
+The counts below describe the original Phase 13 run. The
+[conformance suite](../tests/conformance/) now includes additional tests
+for fragmented requests and concurrent connections.
 
 All 24 tests below passed on Windows with Node.js 26.15.0. The complete
 suite passed after each numbered step, ending at 201 tests. One initial
