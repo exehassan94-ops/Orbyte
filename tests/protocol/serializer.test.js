@@ -1,6 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { serializeResponse } from "../../src/http/serializer.js";
+import { serializeResponse, serializeStreamHead } from "../../src/http/serializer.js";
+
+test("only the server selects stream framing", () => {
+  for (const legacy of [true, false]) {
+    const unknown = serializeStreamHead({}, legacy).toString();
+    assert.doesNotMatch(unknown, /Content-Length/i);
+    assert.equal(unknown.includes("Transfer-Encoding: chunked"), !legacy);
+    assert.equal(unknown.includes("Connection: close"), legacy);
+    for (const length of [0, 42]) {
+      const fixed = serializeStreamHead({ length }, legacy).toString();
+      assert.ok(fixed.includes("Content-Length: " + length));
+      assert.doesNotMatch(fixed, /Transfer-Encoding/i);
+    }
+    for (const length of [null, -1, 0.5, Infinity, "1", 2 ** 53]) {
+      assert.throws(() => serializeStreamHead({ length }, legacy), RangeError);
+    }
+    for (const status of [100, 103, 204, 205, 304]) {
+      assert.throws(() => serializeStreamHead({ status }, legacy), RangeError);
+    }
+    for (const name of ["Transfer-Encoding", "Content-Length", "Trailer"]) {
+      assert.throws(() => serializeStreamHead({ headers: { [name]: "1" } }, legacy), TypeError);
+    }
+  }
+});
 
 function withoutDate(options) {
   const wire = serializeResponse(options).toString("latin1");

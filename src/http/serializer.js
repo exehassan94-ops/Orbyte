@@ -41,19 +41,36 @@ function appendHeaders(lines, headers, status) {
 }
 
 // Fixed-length streams and buffered responses share the same framing rules.
-export function serializeHead({
+export function serializeHead(options = {}) {
+  return buildHead(options, "fixed");
+}
+
+export function serializeStreamHead(options, legacy) {
+  const { status = 200, length } = options;
+  if (status < 200 || [204, 205, 304].includes(status)) {
+    throw new RangeError("This status cannot carry a stream");
+  }
+  if (length !== undefined) return serializeHead(options);
+  return legacy
+    ? buildHead({ ...options, close: true }, "close")
+    : buildHead(options, "chunked");
+}
+
+function buildHead({
   status = 200,
   headers = {},
   length,
   method = "GET",
   close = false,
-} = {}) {
+}, framing) {
   if (!Number.isInteger(status) || status < 100 || status > 599) {
     throw new RangeError("Expected an HTTP status from 100 to 599");
   }
   if (typeof method !== "string" || !TOKEN.test(method)) throw new TypeError("Invalid method");
   if (typeof close !== "boolean") throw new TypeError("Expected a boolean close flag");
-  if (!Number.isSafeInteger(length) || length < 0) throw new RangeError("Invalid byte length");
+  if (framing === "fixed" && (!Number.isSafeInteger(length) || length < 0)) {
+    throw new RangeError("Invalid byte length");
+  }
   if (status === 101 || status === 426 || (method === "CONNECT" && status >= 200 && status < 300)) {
     throw new RangeError("Protocol switching and tunnels are unsupported");
   }
@@ -66,7 +83,8 @@ export function serializeHead({
   const lines = ["HTTP/1.1 " + status + " " + (STATUS_CODES[status] ?? "")];
   lines.push("Date: " + new Date().toUTCString());
   appendHeaders(lines, headers, status);
-  if (!omitLength) lines.push("Content-Length: " + length);
+  if (framing === "chunked") lines.push("Transfer-Encoding: chunked");
+  if (framing === "fixed" && !omitLength) lines.push("Content-Length: " + length);
   if (close) lines.push("Connection: close");
 
   return Buffer.from(lines.join("\r\n") + "\r\n\r\n", "ascii");

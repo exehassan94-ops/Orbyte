@@ -50,6 +50,10 @@ Port strings must contain only decimal digits and represent a value from 0 to 65
 
 ## Static files
 
+For generated downloads, the development checkout also supports
+[`res.stream()`](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#streaming-responses)
+with Node Readables and async generators. This API is unreleased.
+
 Import `createStaticHandler` from `orbyte-server`. Static GET and HEAD requests
 honor `If-Match` and `If-Unmodified-Since` before cache and range checks.
 See the [static file guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/static-files.md)

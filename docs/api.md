@@ -120,11 +120,12 @@ An explicit Content-Type overrides the body helper default. Both return `res`. I
 | `res.text(string, options)`, `res.html(string, options)` | UTF-8 plain text or HTML. Escape untrusted HTML yourself. |
 | `res.json(value, options)` | JSON-serializable data encoded as UTF-8. |
 | `res.binary(buffer, type, options)` | Buffer with a bare media type, default `application/octet-stream`. |
+| `res.stream(source, options)` | [Streaming response](#streaming-responses) from an async iterable or Node.js Readable. |
 | `res.empty(options)` | Zero bytes, default status 204. |
 | `res.redirect(path, status)` | Local absolute path starting with a single slash. Supports 301, 302 (default), 303, 307 and 308. |
 | `res.file(handle, length, headers, offset)` | Fixed-length reply using the selected status (default 200) and optional byte offset (default zero). Transfers ownership of an open file handle after successful preparation. See [static files](static-files.md). |
 
-Optional `options` accepts `status`, `headers` and `close`. An explicit status
+Buffered response options accept `status`, `headers` and `close`. An explicit status
 overrides the selected status. Buffered bodies default to 200. HEAD suppresses
 body bytes. Use an empty reply for 204, 205 and 304. Set `close: true` to end
 the connection after the response.
@@ -141,3 +142,38 @@ for 407. Orbyte supplies Allow for automatic 405 responses. A single-range
 part instead. Applications must supply valid challenges, range values and
 multipart bodies. Protocol upgrades (101 and 426) are unsupported. Invalid
 response preparation throws before writing, so an uncaught error can yield 500.
+
+## Streaming responses
+
+Available in the development checkout after v0.3.1. Use `res.stream` to
+produce a response incrementally. This works independently of the
+`streamBodies` request option. Set the media type explicitly.
+
+```js
+async function* rows() {
+  yield "id,name\n";
+  yield "1,Orbyte\n";
+}
+
+app.get("/report.csv", (_, res) => {
+  res.stream(rows(), { headers: { "Content-Type": "text/csv; charset=utf-8" } });
+});
+```
+
+`res.stream(source, { status, headers, length })` prepares the reply
+synchronously and returns `undefined`. Supply a fresh async iterable for
+each request. Yield UTF-8 strings, Buffers or Uint8Arrays. Keep chunks
+bounded so the writer can apply backpressure. Use `res.empty()` for
+statuses that forbid content.
+
+Omit `length` for chunked HTTP/1.1 output or connection-delimited HTTP/1.0
+output. If supplied, `length` must equal the exact number of bytes after
+encoding. HEAD sends headers without consuming chunks. If the source fails
+or the byte count is wrong after headers are sent, Orbyte closes the connection.
+
+Finish consuming any request upload in the handler. Passing the active
+request stream directly to `res.stream` is unsupported. The writer starts
+after middleware returns, and waits for each write before pulling more data.
+The server owns the prepared source and destroys Node Readables on cleanup,
+including HEAD. Pass `req.signal` to upstream I/O so cancellation can release
+resources even when an async generator is blocked inside an await.

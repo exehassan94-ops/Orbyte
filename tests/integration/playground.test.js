@@ -4,19 +4,29 @@ import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { websiteConfig } from "../../playground/listener.js";
-import { isPublished, movedPage } from "../../playground/assets.js";
+import { canonicalOrigin, isPublished, movedPage, origin } from "../../playground/assets.js";
+import manifest from "../../package.json" with { type: "json" };
 import { pages, project } from "../../playground/pages.js";
 
+test("canonical origin defaults to package metadata and rejects unsafe overrides", () => {
+  assert.equal(canonicalOrigin(), new URL(manifest.homepage).origin);
+  assert.equal(canonicalOrigin("https://DOCS.example.org:443/"), "https://docs.example.org");
+  for (const value of ["", "http://example.org", "https://a@b", "https://example.org/..",
+    "https://a?b", "https://a#b", "https://a\\b", "https://a..b", "https://a:0", "https://a:99999"]) {
+    assert.throws(() => canonicalOrigin(value), TypeError);
+  }
+});
+
 test("Render never redirects a page back to its own hostname", () => {
-  const host = "orbyte-server.onrender.com";
+  const host = new URL(origin).hostname;
   const query = "from=old&path=%2Fdocs%2F";
   for (const { path } of pages) {
     for (const authority of [host, host.toUpperCase(), host + ":443", host + ".:10000"]) {
       assert.equal(movedPage(path, query, authority), null);
       assert.equal(movedPage(path + "index.html", query, authority), null);
     }
-    for (const other of ["orbyte-qs8g.onrender.com", host + ".example.org", "[::1]:3000"]) {
-      assert.equal(movedPage(path, query, other), "https://" + host + path + "?" + query);
+    for (const other of ["old." + host, host + ".example.org", "[::1]:3000"]) {
+      assert.equal(movedPage(path, query, other), origin + path + "?" + query);
     }
   }
   assert.equal(movedPage("/docs", query, host), null);
@@ -24,18 +34,16 @@ test("Render never redirects a page back to its own hostname", () => {
 
 test("legacy redirects preserve page paths and queries on the static origin", () => {
   for (const { path } of pages) {
-    const destination = "https://orbyte-server.onrender.com" + path;
+    const destination = origin + path;
     assert.equal(movedPage(path), destination);
     assert.equal(movedPage(path + "index.html", "from=old"), destination + "?from=old");
   }
-  assert.equal(movedPage("/docs"), "https://orbyte-server.onrender.com/docs/");
+  assert.equal(movedPage("/docs"), origin + "/docs/");
   assert.equal(movedPage("//example.org"), null);
   assert.equal(movedPage("/google970fbb28caf0d059.html"), null);
 });
 
 async function checkSearchPages(base) {
-  const origin = "https://orbyte-server.onrender.com";
-  const manifest = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
   const icon = "/assets/brand/orbyte-favicon.png";
   const get = async path => {
     const response = await fetch(base + path, { redirect: "manual" });
@@ -45,7 +53,8 @@ async function checkSearchPages(base) {
   const favicon = await get(icon);
   assert.equal(favicon.headers.get("content-type"), "image/png");
   const bytes = Buffer.from(await favicon.arrayBuffer());
-  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1254, 1254]);
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [96, 96]);
+  assert.ok(bytes.length < 20_000, "Keep the favicon under 20 KB");
   const robots = await get("/robots.txt");
   assert.match(robots.headers.get("content-type"), /^text\/plain/);
   assert.equal(await robots.text(), "User-agent: *\nAllow: /\n\nSitemap: " + origin + "/sitemap.xml\n");
@@ -71,7 +80,7 @@ async function checkSearchPages(base) {
     assert.equal(html.match(/<h1\b/g)?.length, 1);
     assert.match(html, /<html lang="en">/);
     assert.match(html, /<meta name="viewport" content="width=device-width/);
-    assert.ok(html.includes('<link rel="icon" href="' + icon + '" type="image/png" sizes="1254x1254">'));
+    assert.ok(html.includes('<link rel="icon" href="' + icon + '" type="image/png" sizes="96x96">'));
     assert.ok(html.includes('<link rel="canonical" href="' + url + '">'));
     assert.equal(html.match(/rel="canonical"/g)?.length, 1);
     const title = html.match(/<title>([^<]+)<\/title>/)[1];
@@ -93,7 +102,7 @@ async function checkSearchPages(base) {
     assert.equal(schema["@context"], "https://schema.org");
     if (pathname === "/" || pathname === project.overview) {
       const software = pathname === "/" ? schema.about : schema.mainEntity;
-      assert.equal(software["@id"], manifest.homepage + "#software");
+      assert.equal(software["@id"], origin + "/#software");
       assert.equal(software.author.name, manifest.author);
       assert.equal(software.codeRepository, manifest.repository.url.slice(4, -4));
       assert.ok(software.alternateName.includes(manifest.name));
@@ -141,6 +150,7 @@ async function checkSearchPages(base) {
   assert.equal(banner.headers.get("content-type"), "image/png");
   const png = Buffer.from(await banner.arrayBuffer());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2172, 724]);
+  assert.ok(png.length < 500_000, "Keep the sharing banner under 500 KB");
   assert.equal((await fetch(base + "/docs/unknown/")).status, 404);
 }
 
@@ -173,6 +183,10 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.equal((await fetch(base, { method: "DELETE" })).status, 405);
   assert.equal((await fetch(base, { method: "POST", body: "data" })).status, 413);
   const html = await page.text();
+  const clientBundle = await (await fetch(base + "/app.js")).text();
+  assert.ok(clientBundle.includes(project.npm + "/v/" + manifest.version));
+  assert.ok(clientBundle.includes(project.repository + "/releases/tag/v" + manifest.version));
+  assert.ok(!clientBundle.includes(manifest.scripts["test:soak"]));
   const stages = html.match(/<div class="steps"[^>]*>(.*?)<\/div>/s)?.[1] ?? "";
   const names = [...stages.matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(names).size, 8);
@@ -188,9 +202,9 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.match(roadmap, /v0\.2\.0<\/span>Static files and HTTP uploads<small>Published/);
   assert.match(roadmap, /v0\.2\.1<\/span>Ports, routing and file downloads<small>Published/);
   assert.match(roadmap, /v0\.3\.0<\/span>Streaming uploads and diagnostics<small>Published/);
-  assert.match(roadmap, /v0\.3\.1<\/span>Static files, cancellation and memory<small>Latest/);
-  assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.3.1"));
-  assert.ok(roadmap.includes("https://www.npmjs.com/package/orbyte-server/v/0.3.1"));
+  assert.equal(roadmap.match(/<span>([^<]+)<\/span>[^<]+<small>Latest<\/small>/)?.[1], "v" + manifest.version);
+  assert.ok(roadmap.includes("/Orbyte/releases/tag/v" + manifest.version + '"'));
+  assert.ok(roadmap.includes(project.npm + "/v/" + manifest.version + '">Orbyte v' + manifest.version + "</a>"));
   assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.3.0"));
   assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.2.1"));
   assert.equal(roadmap.match(/<small>Latest/g)?.length, 1);

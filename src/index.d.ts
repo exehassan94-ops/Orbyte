@@ -91,6 +91,13 @@ export interface ResponseOptions {
   close?: boolean;
 }
 
+export interface StreamResponseOptions {
+  status?: number;
+  headers?: ResponseHeaders;
+  /** Exact byte count after UTF-8 encoding. Omit for unknown lengths. */
+  length?: number;
+}
+
 export interface Response {
   readonly prepared: boolean;
   readonly statusCode: number;
@@ -101,6 +108,7 @@ export interface Response {
   html(markup: string, options?: ResponseOptions): void;
   json(value: unknown, options?: ResponseOptions): void;
   binary(bytes: Buffer, type?: string, options?: ResponseOptions): void;
+  stream(source: AsyncIterable<string | Uint8Array>, options?: StreamResponseOptions): void;
   empty(options?: ResponseOptions): void;
   redirect(path: string, status?: 301 | 302 | 303 | 307 | 308): void;
   file(handle: FileHandle, length: number, headers?: ResponseHeaders, offset?: number): void;
@@ -146,7 +154,11 @@ export interface StaticHandler {
   refresh(): Promise<void>;
 }
 
-export function createStaticHandler(root: string, options?: { maxFileBytes?: number }): Promise<StaticHandler>;
+export function createStaticHandler(root: string, options?: {
+  maxFileBytes?: number;
+  /** Enable date-based If-Range only when each version has a unique modification second. */
+  strongLastModified?: boolean;
+}): Promise<StaticHandler>;
 export function createServer(options?: ServerOptions): Application;
 export function json(options?: { limit?: number }): Handler;
 export function logger(options?: {

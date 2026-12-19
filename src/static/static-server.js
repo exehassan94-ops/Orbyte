@@ -1,5 +1,6 @@
 import { openAsset, createAssetCheck, createPathResolver, StaticPathError } from "../security/path-validator.js";
 import { mimeType } from "./mime-types.js";
+import { bindSnapshot } from "./file-stream.js";
 
 function validatorDate(dates) {
   if (dates?.length !== 1) return null;
@@ -34,11 +35,13 @@ function conditionalStatus(fields, tag, modified) {
 }
 
 // Ignore malformed or multipart requests. Only valid unsatisfiable ranges get 416.
-function byteRange(request, size, tag) {
+function byteRange(request, size, tag, strongDate) {
   const values = request.headers.get("range");
   if (request.method !== "GET" || values?.length !== 1) return null;
   const condition = request.headers.get("if-range");
-  if (condition && (condition.length !== 1 || condition[0] !== tag)) return null;
+  // RFC 9110 §13.1.5 requires exact equality, unlike If-Unmodified-Since.
+  if (condition && (condition.length !== 1 ||
+      (condition[0] !== tag && condition[0] !== strongDate))) return null;
   const match = /^bytes=(\d*)-(\d*)$/i.exec(values[0]);
   if (!match || (!match[1] && !match[2])) return null;
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
@@ -48,28 +51,29 @@ function byteRange(request, size, tag) {
   return { start, end: Math.min(end, size - 1) };
 }
 
-async function sendAsset(path, matchesAsset, request, reply) {
+async function sendAsset(path, matchesAsset, request, reply, strongLastModified) {
   const file = await openAsset(path);
   let transferred = false;
   try {
     // Validate the handle that will be streamed, even if the path changed during open.
     const info = await file.stat({ bigint: true });
-    const hash = await matchesAsset(path, info, file);
-    if (!hash) {
+    const asset = await matchesAsset(path, info, file);
+    if (!asset) {
       return reply.empty({ status: 404 });
     }
     const modified = new Date(Number(info.mtimeMs));
     modified.setUTCMilliseconds(0);
     const headers = {
       "Accept-Ranges": "bytes",
-      ETag: '"' + hash + '"',
+      ETag: '"' + asset.hash + '"',
       "Last-Modified": modified.toUTCString(),
       "Cache-Control": "no-cache",
     };
     const status = conditionalStatus(request.headers, headers.ETag, modified);
     if (status) return reply.empty({ status, headers });
     const size = Number(info.size);
-    const range = byteRange(request, size, headers.ETag);
+    const strongDate = strongLastModified && modified <= Date.now() ? headers["Last-Modified"] : null;
+    const range = byteRange(request, size, headers.ETag, strongDate);
     if (range?.unsatisfiable) {
       return reply.empty({ status: 416, headers: { "Content-Range": "bytes */" + size } });
     }
@@ -77,6 +81,7 @@ async function sendAsset(path, matchesAsset, request, reply) {
       reply.status(206);
       headers["Content-Range"] = "bytes " + range.start + "-" + range.end + "/" + size;
     }
+    bindSnapshot(file, asset);
     reply.file(file, range ? range.end - range.start + 1 : size, {
       ...headers,
       "Content-Type": mimeType(path),
@@ -89,7 +94,13 @@ async function sendAsset(path, matchesAsset, request, reply) {
   }
 }
 
-export async function createStaticHandler(root, { maxFileBytes = 8 * 1024 * 1024 } = {}) {
+export async function createStaticHandler(root, {
+  maxFileBytes = 8 * 1024 * 1024,
+  strongLastModified = false,
+} = {}) {
+  if (typeof strongLastModified !== "boolean") {
+    throw new TypeError("Expected a boolean for strongLastModified");
+  }
   if (!Number.isSafeInteger(maxFileBytes) || maxFileBytes < 0) {
     throw new RangeError("Invalid maxFileBytes");
   }
@@ -107,7 +118,7 @@ export async function createStaticHandler(root, { maxFileBytes = 8 * 1024 * 1024
       const path = request.path.endsWith("/") ? request.path + "index.html" : request.path;
       const entry = await resolvePath(path);
       if (entry.kind !== "file") return reply.empty({ status: 404 });
-      await sendAsset(entry.path, matchesAsset, request, reply);
+      await sendAsset(entry.path, matchesAsset, request, reply, strongLastModified);
     } catch (error) {
       if (error instanceof StaticPathError && error.code !== "FILESYSTEM_ERROR") {
         return reply.empty({ status: error.code === "INVALID_PATH" ? 400 : 404 });

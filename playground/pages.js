@@ -1,10 +1,31 @@
+import manifest from "../package.json" with { type: "json" };
+
 export const project = {
   name: "Orbyte",
   developer: "A. Obaid",
-  packageName: "orbyte-server",
-  npm: "https://www.npmjs.com/package/orbyte-server",
-  repository: "https://github.com/exehassan94-ops/Orbyte",
+  packageName: manifest.name,
+  npm: "https://www.npmjs.com/package/" + manifest.name,
+  repository: manifest.repository.url.replace(/^git\+/, "").replace(/\.git$/, ""),
   overview: "/docs/what-is-orbyte/",
+};
+
+// Editorial details stay tied to the version they describe.
+const releaseDetails = new Map([
+  ["0.3.1", {
+    title: "Static files, cancellation and memory",
+    summary: "improves static file requests, cancellation and response memory use.",
+    description: "Orbyte checks file preconditions before serving ranges, stops middleware dispatch after cancellation and reduces copying for UTF-8 responses.",
+  }],
+]);
+
+export const release = {
+  title: "Orbyte server",
+  summary: "is the latest release on npm.",
+  description: "See what changed in this release.",
+  ...releaseDetails.get(manifest.version),
+  tag: "v" + manifest.version,
+  npm: project.npm + "/v/" + manifest.version,
+  notes: project.repository + "/releases/tag/v" + manifest.version,
 };
 
 export const home = {

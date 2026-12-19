@@ -94,6 +94,10 @@ closes the socket and releases the file without sending a second status.
 The separate `handlerTimeoutMs` deadline covers request dispatch and
 defaults to 30 seconds. Expiry signals cancellation and closes with 503.
 Individual disk reads during response streaming have no separate deadline.
+For `res.stream`, the write timeout also bounds each wait for the next
+nonempty chunk or end of stream. Empty chunks do not reset the deadline.
+Subsequent pipelined requests wait until the stream ends. A producer that
+blocks synchronously can still prevent timers from running.
 
 Set `maxRequestsPerConnection` or `ORBYTE_MAX_REQUESTS_PER_CONNECTION` to a
 positive integer to rotate keep-alive connections. Zero allows unlimited
@@ -354,8 +358,10 @@ After opening a path it compares the handle's device, file identifier,
 creation, change and modification timestamps and size with the inventory.
 A change to ctime or mtime alone triggers a SHA-256 comparison against
 the startup digest. Different content or file identity results in 404.
-Keep the root and ancestors protected from untrusted writes. Metadata checks
-cannot prevent in-place changes to bytes during an active stream.
+The scan also records a SHA-256 digest per 64 KiB block. Each open static
+transfer keeps its original inventory across refreshes. The writer verifies
+the buffered block before sending any of it, including for partial ranges.
+Keep the root and ancestors protected from untrusted writes.
 
 ## HTTP server
 

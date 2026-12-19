@@ -38,15 +38,22 @@ with the command in [render.yaml](../render.yaml) and publish only
 The existing site is managed manually. Do not create a duplicate Blueprint.
 Keep the workspace on Hobby without a card and monitor included usage.
 
-The original Render Node service redirects known page URLs to the package
-homepage's origin when awake. On the homepage hostname it serves pages
+The original Render Node service redirects known page URLs to the canonical
+origin when awake. On the canonical hostname it serves pages
 directly and keeps local canonical redirects. The verification file stays
 available on both hosts.
 Local previews continue to use Orbyte.
 
 ## Search and public routes
 
-The build reads the production URL from the root package's `homepage`.
+The build defaults to the root package's `homepage`. For a custom domain,
+set `ORBYTE_CANONICAL_ORIGIN` to a bare HTTPS origin on both the static build
+and legacy service. Rebuild and restart after changing it. Paths, credentials,
+queries and fragments are rejected. This setting does not configure DNS.
+
+The latest tag and npm and GitHub links follow the root package version.
+Optional release descriptions in [pages.js](pages.js) apply only to their
+matching version. Unlisted versions use generic release text.
 The [page list](pages.js) drives canonical links, the sitemap and the public
 allowlist. Add new guides there and register their body in [Docs.jsx](src/Docs.jsx).
 Each page needs a unique title, description and slash-terminated path.
@@ -136,9 +143,11 @@ stay out of the Orbyte engine and its npm archive.
 | Use | Original design file | Original size |
 | --- | --- | --- |
 | Site logo | [orbyte-logo.png](public/assets/brand/orbyte-logo.png) | 1254 × 1254 |
-| Banner | [orbyte-banner.png](public/assets/brand/orbyte-banner.png) | 2172 × 724 |
-| Browser tab icon | [orbyte-favicon.png](public/assets/brand/orbyte-favicon.png) | 1254 × 1254 |
+| Banner | [orbyte-banner.png](design/orbyte-banner.png) | 2172 × 724 |
+| Browser tab icon | [orbyte-favicon.png](design/orbyte-favicon.png) | 1254 × 1254 |
 
-The original images remain intact. A compact [vector mark](public/assets/brand/mark.svg)
-based on the logo appears in navigation. The square PNG serves as the favicon. The
+The build publishes a 96 × 96 PNG favicon under 20 KB and a full-resolution
+indexed PNG sharing banner under 500 KB from `public/assets/brand/`.
+Navigation uses the compact [vector mark](public/assets/brand/mark.svg).
+The original PNG logo stays out of the build. The
 [server illustration](public/assets/server.svg) uses the same geometry.

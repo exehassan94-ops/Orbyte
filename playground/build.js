@@ -1,13 +1,13 @@
 import { build, transform } from "esbuild-wasm";
-import { copiedAssets } from "./assets.js";
-import { breadcrumbs, pages } from "./pages.js";
+import { copiedAssets, origin } from "./assets.js";
+import { breadcrumbs, pages, project, release } from "./pages.js";
 import { metadata, sitemap } from "./seo.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const root = new URL("./", import.meta.url);
 const output = new URL("dist/", root);
-const { homepage } = JSON.parse(await readFile(new URL("../package.json", root), "utf8"));
+const homepage = origin + "/";
 // Keep unchanged file identities stable for previews already running on Orbyte.
 async function emit(file, contents) {
   const destination = new URL(file, output);
@@ -24,7 +24,12 @@ const options = {
   bundle: true,
   format: "esm",
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
+  // Both React bundles receive only public metadata for the selected version.
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "process.env.ORBYTE_PROJECT": JSON.stringify(project),
+    "process.env.ORBYTE_RELEASE": JSON.stringify(release),
+  },
 };
 
 // Render the initial page once so readers can see it before the browser loads React.

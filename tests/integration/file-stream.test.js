@@ -12,6 +12,46 @@ import { streamFile } from "../../src/static/file-stream.js";
 import { createStaticHandler } from "../../src/static/static-server.js";
 
 const get = "GET /asset HTTP/1.1\r\nHost: local\r\n\r\n";
+
+for (const mode of ["overwrite", "truncate", "range", "stable range"]) {
+  test("static blocks after validation: " + mode, async t => {
+    const root = await mkdtemp(join(tmpdir(), "orbyte-block-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const path = join(root, "asset");
+    const data = Buffer.alloc(65543, 65);
+    await writeFile(path, data);
+    const serve = await createStaticHandler(root);
+    const headers = new Map();
+    if (mode.includes("range")) headers.set("range", ["bytes=65534-65538"]);
+    let transfer;
+    await serve({ method: "GET", path: "/asset", headers }, {
+      status(code) { assert.equal(code, 206); },
+      file(file, length, fields, start) {
+        transfer = { file, length, start };
+      },
+    });
+    const { file, length, start } = transfer;
+    const sent = [];
+    try {
+      const done = streamFile(file, length, async chunk => {
+        sent.push(Buffer.from(chunk));
+        if (sent.length === 1 && mode !== "stable range") {
+          await writeFile(path, mode === "truncate" ? data.subarray(0, 65537) : Buffer.alloc(data.length, 66));
+          await serve.refresh();
+        }
+      }, start);
+      if (mode === "stable range") {
+        await done;
+        assert.deepEqual(Buffer.concat(sent), data.subarray(65534, 65539));
+      } else {
+        await assert.rejects(done, /Static file (changed|ended)/);
+        assert.deepEqual(Buffer.concat(sent), data.subarray(start ?? 0, 65536));
+      }
+    } finally {
+      await file.close();
+    }
+  });
+}
 const last = "GET /asset HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n";
 
 async function connect(t, onRequest) {

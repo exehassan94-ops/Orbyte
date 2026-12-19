@@ -55,6 +55,11 @@ streams. See [identity checks](architecture.md#static-path-resolution).
   for each write. HEAD sends metadata only. The writer closes the handle on
   completion or failure. See [path checks](architecture.md#static-path-resolution).
 
+An in-place edit or truncation can interrupt a download. If a block fails
+verification, Orbyte closes the connection before sending that block.
+Clients should discard incomplete responses. To avoid interruptions, publish
+assets by atomic replacement and call `refresh()` after the update.
+
 ## Caching and downloads
 
 Static responses include a strong SHA-256 ETag, Last-Modified and
@@ -67,4 +72,9 @@ Matching requests return 304 without a body.
 
 GET supports a single byte range, including suffix and open-ended ranges.
 A valid range returns 206 or 416 if unsatisfiable. Malformed and multipart
-ranges fall back to the full file. If-Range requires the current strong ETag.
+ranges fall back to the full file. If-Range accepts the current strong ETag.
+Set `createStaticHandler(root, { strongLastModified: true })` only if your
+publishing process guarantees that different versions at the same URL never
+share a modification second, even across deployments. This also accepts an
+exact match for the emitted Last-Modified date in IMF-fixdate format.
+By default dates are weak and date-based If-Range returns the full file.

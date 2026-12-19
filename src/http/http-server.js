@@ -8,6 +8,7 @@ import { upload } from "./upload.js";
 import { resolveConfig } from "../core/config.js";
 import { createReporter } from "../core/events.js";
 import { respond } from "./reply.js";
+import { writeStream } from "./response-stream.js";
 import { write } from "../transport/write.js";
 
 export async function listenHttp(options = {}) {
@@ -75,11 +76,17 @@ export async function listenHttp(options = {}) {
           if (response.file && response.length) {
             await streamFile(response.file, response.length, send, response.offset);
           }
+          if (response.stream && !response.headOnly) {
+            await writeStream(response, send, socket, controller, writeTimeoutMs, report);
+          }
           report?.({ type: "response", status: response.status, durationMs: performance.now() - started });
         } catch (error) {
           controller.abort(error);
+          // After headers, a failed producer must never trigger another HTTP reply.
+          if (response.stream) socket.destroy();
           throw error;
         } finally {
+          response.stream?.dispose();
           await response.file?.close();
         }
         if (response.close) break;

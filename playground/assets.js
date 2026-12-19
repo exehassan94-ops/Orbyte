@@ -23,7 +23,21 @@ export function isPublished(path) {
   return published.has(path);
 }
 
-const homepage = new URL(manifest.homepage);
+export function canonicalOrigin(value = manifest.homepage) {
+  // Only a bare HTTPS origin is valid. Reject paths before URL normalization.
+  if (typeof value !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d+)?\/?$/i.test(value)) {
+    throw new TypeError("Expected ORBYTE_CANONICAL_ORIGIN to be an HTTPS origin");
+  }
+  const url = new URL(value);
+  if (url.port === "0" || url.hostname.length > 253 ||
+      url.hostname.split(".").some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) {
+    throw new TypeError("Invalid ORBYTE_CANONICAL_ORIGIN hostname or port");
+  }
+  return url.origin;
+}
+
+export const origin = canonicalOrigin(process.env.ORBYTE_CANONICAL_ORIGIN);
+const homepage = new URL(origin);
 
 // Only registered pages move. Verification files and assets stay available.
 export function movedPage(path, query, authority = "") {

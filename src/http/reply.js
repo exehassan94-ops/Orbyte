@@ -1,6 +1,7 @@
 import { runHandler } from "./handler-deadline.js";
 import { binary, empty, html, json, text } from "./response.js";
-import { serializeHead } from "./serializer.js";
+import { serializeHead, serializeStreamHead } from "./serializer.js";
+import { prepareStream } from "./response-stream.js";
 import { addRequestHelpers } from "./request.js";
 import { upload } from "./upload.js";
 
@@ -10,6 +11,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
   request.signal = controller.signal;
   addRequestHelpers(request);
   const { method, close } = request;
+  const legacy = request.version === "1.0";
   let response;
   let selectedStatus;
   const fields = new Map();
@@ -115,6 +117,20 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
     json: (value, options) => prepare(json, [value], options),
     binary: (bytes, type, options) => prepare(binary, [bytes, type], options),
     empty: (options) => prepare(empty, [], options),
+    stream(source, options = {}) {
+      commit(() => {
+        const { status = selectedStatus ?? 200, headers, length } = options;
+        const wire = serializeStreamHead({
+          status, method, length, close, headers: mergeHeaders(headers),
+        }, legacy);
+        if (source === request[upload]?.stream && source !== undefined) {
+          throw new TypeError("Consume the request body before streaming a response");
+        }
+        const stream = prepareStream(source);
+        const chunked = !legacy && length === undefined;
+        return { wire, status, close, stream, chunked, length, headOnly: method === "HEAD" };
+      });
+    },
     file(file, length, headers, offset = 0) {
       if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(offset + length)) {
         throw new RangeError("Invalid file offset or length");
@@ -130,9 +146,11 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
     await runHandler(handler, request, reply, socket, controller, timeoutMs);
     if (request[upload]?.error) throw request[upload].error;
     if (!response) throw new Error("Missing response");
+    response.stream?.check();
     return response;
   } catch (error) {
     state = "failed";
+    response?.stream?.dispose();
     await response?.file?.close();
     throw error;
   } finally {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { streamFile } from "../static/file-stream.js";
+import { blockHash, streamFile } from "../static/file-stream.js";
 import { lstat, open, opendir, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 
@@ -62,9 +62,12 @@ export function openAsset(path) {
   return open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
 }
 
-async function digest(file, info) {
+async function digest(file, info, blocks) {
   const hash = createHash("sha256");
-  await streamFile(file, Number(info.size), chunk => hash.update(chunk));
+  await streamFile(file, Number(info.size), chunk => {
+    hash.update(chunk);
+    blocks?.push(blockHash(chunk));
+  });
   const after = await file.stat({ bigint: true });
   if (revision(after) !== revision(info) || identity(after) !== identity(info) || after.nlink !== 1n) {
     return null;
@@ -89,9 +92,10 @@ export async function createAssetCheck(base, maxFileBytes) {
           if (!current.isFile() || current.nlink !== 1n || identity(current) !== identity(info)) {
             throw new Error("Asset changed during scan");
           }
-          const hash = await digest(file, current);
+          const blocks = [];
+          const hash = await digest(file, current, blocks);
           if (!hash) throw new Error("Asset changed during scan");
-          files.set(path, { id: identity(current), revision: revision(current), hash });
+          files.set(path, { id: identity(current), revision: revision(current), hash, blocks, size: Number(current.size) });
         } finally {
           await file.close();
         }
@@ -106,7 +110,7 @@ export async function createAssetCheck(base, maxFileBytes) {
       if (await digest(file, info) !== asset.hash) return null;
       asset.revision = revision(info);
     }
-    return asset.hash;
+    return asset;
   };
 }
 

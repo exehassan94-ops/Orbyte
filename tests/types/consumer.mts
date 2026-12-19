@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { createServer, createStaticHandler, cors, json, logger, type Handler } from "orbyte-server";
 
 const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
@@ -11,6 +12,15 @@ createServer({ streamBodies: true }).post("/upload", async (req, res) => {
   }
   res.json({ bytes });
 });
+async function* chunks() {
+  yield "a";
+  yield Uint8Array.of(98);
+  yield Buffer.from("c");
+}
+app.get("/stream", (_, res) => res.stream(chunks(), {
+  status: 200, length: 3, headers: { "Content-Type": "text/plain" },
+}));
+app.get("/readable", (_, res) => res.stream(Readable.from(["a", "b"])));
 const trace: Handler = async (req, res, next) => {
   res.setHeader("X-Method", req.method);
   await next();
@@ -62,4 +72,8 @@ app.get("/", (req, res) => {
   req.body.name;
   // @ts-expect-error 200 is not a redirect status.
   res.redirect("/", 200);
+  // @ts-expect-error Stream chunks must be strings or byte arrays.
+  res.stream((async function* () { yield 123; })());
+  // @ts-expect-error The byte length must be numeric.
+  res.stream(chunks(), { length: "3" });
 });
