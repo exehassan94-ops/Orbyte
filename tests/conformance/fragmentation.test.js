@@ -39,6 +39,29 @@ test("seeded TCP splits preserve binary bodies and enforce framing limits", () =
   }
 });
 
+test("seeded fragmentation preserves repeated field order and exact body boundaries", () => {
+  for (let seed = 1; seed <= 128; seed++) {
+    const pick = random(seed);
+    const values = Array.from({ length: 2 + pick(6) }, () => String(pick(10000)));
+    const fields = values.map((v, i) => (i % 2 ? "X-List" : "x-list") + ":\t" + v + " \r\n").join("");
+    const size = pick(65);
+    const data = Buffer.alloc(size, pick(256));
+    const input = Buffer.concat([
+      Buffer.from(message("POST /", fields + "Content-Length: " + size + "\r\n")), data,
+    ]);
+    const parser = new RequestParser({ maxBodyBytes: size });
+    let result;
+    for (let offset = 0; offset < input.length;) {
+      const part = input.subarray(offset, offset + 1 + pick(13));
+      offset += part.length;
+      result = parser.push(part);
+      assert.equal(Boolean(result), offset === input.length, "seed " + seed);
+    }
+    assert.deepEqual(result.request.headers.get("x-list"), values, "seed " + seed);
+    assert.deepEqual(result.request.body, data, "seed " + seed);
+  }
+});
+
 test("ambiguous framing cannot dispatch queued requests under concurrency", async t => {
   const calls = [];
   const { exchange } = await listen(t, app => app.post("/", (_, res) => {

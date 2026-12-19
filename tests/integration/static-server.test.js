@@ -207,6 +207,25 @@ test("cache validation honors ETag before dates on GET and HEAD", async t => {
   }
 });
 
+test("weak validators revalidate a cache but cannot authorize a partial transfer", async t => {
+  const root = await fixture(t);
+  await writeFile(join(root, "text"), "abcdef");
+  const request = await serve(t, root);
+  const { headers } = await request("/text");
+  const weak = "W/" + headers.get("ETag");
+  const range = "Range: bytes=2-4\r\n";
+  const full = await request("/text", "GET", range + "If-Range: " + weak + "\r\n");
+  assert.equal(full.status, 200);
+  assert.equal(full.body.toString(), "abcdef");
+  assert.equal(full.headers.has("Content-Range"), false);
+  const cached = await request("/text", "GET", range + "If-None-Match: " + weak + "\r\n");
+  assert.equal(cached.status, 304);
+  assert.equal(cached.body.length, 0);
+  for (const key of ["ETag", "Cache-Control", "Last-Modified"]) {
+    assert.equal(cached.headers.get(key), headers.get(key));
+  }
+});
+
 test("single byte ranges stream exact slices and respect validators", async t => {
   const root = await fixture(t);
   const data = Buffer.alloc(140000);

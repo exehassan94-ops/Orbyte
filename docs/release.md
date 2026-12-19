@@ -63,6 +63,12 @@ may differ. RSS is recorded separately from the heap threshold.
 
 `npm test` includes 24 simultaneous trusted TLS handshakes, stalled readers,
 upload limits and graceful shutdown. Run `npm run benchmark` separately.
+The benchmark warms up with 2,000 requests before measuring 10,000 GETs.
+It stops on invalid or incomplete replies. Median, p95 and p99 measure
+request latency. Node server processes also report event-loop p99, CPU
+time during measurement and lifetime peak RSS including warm-up. Use
+`npm run test:soak` to compare memory before and after sustained traffic.
+
 With 16 clients and 10,000 requests the final local sample reached 14,190
 requests/s with p95 of 2.932 ms versus 13,356 and 2.734 ms at P2.
 Single runs cannot establish a performance change.

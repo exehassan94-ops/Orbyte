@@ -11,15 +11,22 @@ const request = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
 
 async function serve(engine) {
   let server;
+  let startCpu;
   // Sample the server, not the parent driving the clients.
   const delay = monitorEventLoopDelay({ resolution: 10 });
   process.on("message", command => {
     if (command === "start") {
+      startCpu = process.cpuUsage();
       delay.enable();
       process.send("ready");
     } else if (command === "stop") {
       delay.disable();
-      process.send(delay.count ? (delay.percentile(99) / 1e6).toFixed(3) : "n/a");
+      const cpu = process.cpuUsage(startCpu);
+      process.send({
+        "loop p99 ms": delay.count ? (delay.percentile(99) / 1e6).toFixed(3) : "n/a",
+        "CPU ms": ((cpu.user + cpu.system) / 1000).toFixed(1),
+        "peak RSS MiB": (process.resourceUsage().maxRSS / 1024).toFixed(1),
+      });
     }
   });
   if (engine === "Orbyte") {
@@ -95,13 +102,16 @@ async function run(engine) {
     const start = performance.now();
     await batch(625, samples);
     const elapsed = performance.now() - start;
-    const loop = python ? "n/a" : await measure("stop");
+    const metrics = python ? {} : await measure("stop");
     samples.sort((a, b) => a - b);
     return {
       engine, requests: samples.length,
+      "elapsed ms": elapsed.toFixed(1),
       "requests/s": Math.round(samples.length * 1000 / elapsed),
+      "median ms": ((samples[samples.length / 2 - 1] + samples[samples.length / 2]) / 2).toFixed(3),
       "p95 ms": samples[Math.ceil(samples.length * 0.95) - 1].toFixed(3),
-      "loop p99 ms": loop,
+      "p99 ms": samples[Math.ceil(samples.length * 0.99) - 1].toFixed(3),
+      ...metrics,
     };
   } finally {
     if (python) child.kill();

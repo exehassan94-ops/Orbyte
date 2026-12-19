@@ -39,7 +39,9 @@ The existing site is managed manually. Do not create a duplicate Blueprint.
 Keep the workspace on Hobby without a card and monitor included usage.
 
 The original Render Node service redirects known page URLs to the package
-homepage's origin when awake. Keep the verification file available there.
+homepage's origin when awake. On the homepage hostname it serves pages
+directly and keeps local canonical redirects. The verification file stays
+available on both hosts.
 Local previews continue to use Orbyte.
 
 ## Search and public routes

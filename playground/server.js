@@ -25,7 +25,7 @@ app.use((req, res) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   if (process.env.RENDER === "true") {
     res.setHeader("Strict-Transport-Security", "max-age=31536000");
-    const location = movedPage(req.path, req.rawQuery);
+    const location = movedPage(req.path, req.rawQuery, req.headers.get("host")?.[0]);
     if (location) return res.empty({ status: 301, headers: { Location: location } });
   }
   const canonical = redirects.get(req.path);

@@ -7,6 +7,21 @@ import { websiteConfig } from "../../playground/listener.js";
 import { isPublished, movedPage } from "../../playground/assets.js";
 import { pages, project } from "../../playground/pages.js";
 
+test("Render never redirects a page back to its own hostname", () => {
+  const host = "orbyte-server.onrender.com";
+  const query = "from=old&path=%2Fdocs%2F";
+  for (const { path } of pages) {
+    for (const authority of [host, host.toUpperCase(), host + ":443", host + ".:10000"]) {
+      assert.equal(movedPage(path, query, authority), null);
+      assert.equal(movedPage(path + "index.html", query, authority), null);
+    }
+    for (const other of ["orbyte-qs8g.onrender.com", host + ".example.org", "[::1]:3000"]) {
+      assert.equal(movedPage(path, query, other), "https://" + host + path + "?" + query);
+    }
+  }
+  assert.equal(movedPage("/docs", query, host), null);
+});
+
 test("legacy redirects preserve page paths and queries on the static origin", () => {
   for (const { path } of pages) {
     const destination = "https://orbyte-server.onrender.com" + path;

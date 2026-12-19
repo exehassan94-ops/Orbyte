@@ -23,9 +23,14 @@ export function isPublished(path) {
   return published.has(path);
 }
 
+const homepage = new URL(manifest.homepage);
+
 // Only registered pages move. Verification files and assets stay available.
-export function movedPage(path, query) {
+export function movedPage(path, query, authority = "") {
   const target = redirects.get(path) ?? path;
   if (!pages.some(page => page.path === target)) return null;
-  return new URL(target, manifest.homepage).href + (query == null ? "" : "?" + query);
+  // The parser validates Host. Ignore the port and optional DNS root dot.
+  const hostname = authority.replace(/:\d+$/, "").replace(/\.$/, "").toLowerCase();
+  if (hostname === homepage.hostname) return null;
+  return new URL(target, homepage).href + (query == null ? "" : "?" + query);
 }

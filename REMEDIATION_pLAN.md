@@ -167,3 +167,59 @@ Final Goal
 Make Orbyte a secure, standards-conscious, reliable, maintainable HTTP/1.1 server with predictable resource usage and thoroughly tested behavior.
 
 Do not claim full HTTP/1.1 compliance or production readiness without sufficient implementation evidence and protocol testing.
+
+## Follow-up audit 01 — Render self-redirect
+
+High severity when the Node service shares the destination hostname.
+Approved, reproduced locally, fixed and verified on Windows with Node 26.15.0.
+The legacy service issued a 301 even when the destination was the current page.
+`playground/server.js` now passes the validated Host to `playground/assets.js`,
+which skips migration for the canonical hostname. Only the package homepage
+supplies the redirect origin. See `playground/README.md` for deployment behavior.
+The service relies on the proxy preserving Host. No deployment was changed.
+
+The new test in `tests/integration/playground.test.js` failed before the fix.
+The first sandboxed suite had eight filesystem and TLS failures. All 36
+targeted checks passed outside the sandbox, followed by these local checks
+with no failures or skips.
+
+| Check | Result | Duration |
+| --- | --- | --- |
+| npm test | 245 passed | 9.72 s |
+| npm run test:conformance | 27 passed | 2.08 s |
+| Loopback Render simulation, 10 concurrent connections | 1,000 passed across both hosts, aliases, queries, HSTS, assets, verification and 404s | 1.64 s |
+| npm run test:package / test:types | Both passed | 6.21 / 10.55 s |
+| npm run check:release / npm --prefix playground run build | Both passed | 1.29 / 3.84 s |
+| npm run benchmark | 10,000 Orbyte requests, 14,453/s, p95 2.613 ms | 3.18 s |
+| npm run test:soak | 1,721 rounds, RSS 69.8 to 125.8 MB | 60 s workload |
+
+All three npm audits reported zero known vulnerabilities. The benchmark
+exercises the engine independently of the website. No performance gain is
+attributed to this change. Linux and other Node versions await CI.
+
+## Follow-up audit 02–16
+
+The owner authorized a combined review and local regression run. No release
+or deployment was authorized. Results apply to the working tree based on
+b101c457, Windows x64, Node 26.15.0.
+
+| Issues | Evidence and disposition |
+| --- | --- |
+| 02, 13, 14, 16 | See [website audit](docs/audit-website.md). Six pages reachable. Published homepage metadata still needs a future release. |
+| 03, 05, 08, 12 | Four cases in tests/integration/audit-middleware.test.js cover failed error pages, pending telemetry, late replies and CORS variation. No defect reproduced. Cancellation remains cooperative and synchronous observers can block. |
+| 04, 06, 11 | Three cases in tests/integration/audit-streams.test.js cover mixed binary pipelines, shutdown during upload and renamed assets. No loss or stale access observed. |
+| 07 | Eight concurrent 1 MiB replies with delayed readers raised array buffers from 0.28 to 16.53 MB, back to 0.28 MB after collection. Buffering remains a limitation. No change to the API. |
+| 09, 10 | Added weak cache validator checks in tests/integration/static-server.test.js and 128 deterministic fragmentation cases in tests/conformance/fragmentation.test.js. Selected behaviors passed. Full compliance, proxy interoperability and exhaustive security coverage remain unproven. |
+| 15 | Extended scripts/benchmark.js and docs/release.md with request percentiles, CPU and peak memory. No engine change. |
+
+Final runs had zero failures and zero skips. Targeted tests passed 47/47
+in 5.99 s, npm test 254/254 in 11.39 s and test:conformance 28/28 in 2.52 s.
+Package, strict types, release checks and playground build passed in 8.52,
+7.90, 1.59 and 5.08 s respectively. The 60 s soak completed 1,537 rounds.
+RSS grew from 70.1 to 124.6 MB while heap usage fell from 8.33 to 7.90 MB.
+Longer runs are needed to characterize retained memory.
+
+One benchmark run with 16 clients and 10,000 validated replies took 1.071 s
+after warm-up. Orbyte measured 9,337 requests/s, median 1.171 ms, p95 4.412 ms,
+p99 8.088 ms, CPU 1,250 ms and lifetime peak RSS 135.9 MiB. Run-to-run
+variation precludes a speed comparison. Linux and other Node versions await CI.
