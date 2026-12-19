@@ -183,8 +183,11 @@ test("timestamp drift admits unchanged bytes but rejects same-size edits", async
   const root = await fixture(t);
   const path = join(root, "asset");
   await writeFile(path, "good");
-  const request = await serve(t, root);
+  // Backdating can also change birthtime on macOS. Establish the baseline
+  // before inventory, then advance time without changing file identity.
   await utimes(path, 1000000000, 1000000000);
+  const request = await serve(t, root);
+  await utimes(path, 1000000001, 1000000001);
   assert.equal((await request("/asset")).body.toString(), "good");
   await writeFile(path, "evil");
   assert.equal((await request("/asset")).status, 404);
