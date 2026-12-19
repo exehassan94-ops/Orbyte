@@ -62,7 +62,16 @@ assets by atomic replacement and call `refresh()` after the update.
 
 ## Caching and downloads
 
-Static responses include a strong SHA-256 ETag, Last-Modified and
+In the development checkout, the optional synchronous
+`immutable(path, sha256Hex)` predicate receives the request path and the
+inventory's lowercase SHA-256 digest. Returning `true` sets
+`Cache-Control: public, max-age=31536000, immutable` on 200, 206 and 304
+responses. Use this only for public content with permanent versioned URLs.
+For example, `immutable: (path, hash) => path === "/assets/" + hash + ".js"`
+matches a bundle named with its full digest. Leave HTML and mutable paths
+on the default policy.
+
+By default static responses include a strong SHA-256 ETag, Last-Modified and
 Cache-Control: no-cache. Clients can store and revalidate files. GET and
 HEAD evaluate If-Match using strong comparison or, when absent,
 If-Unmodified-Since. Failed preconditions return 412 before cache validation

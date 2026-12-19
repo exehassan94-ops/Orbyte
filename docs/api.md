@@ -175,5 +175,40 @@ Finish consuming any request upload in the handler. Passing the active
 request stream directly to `res.stream` is unsupported. The writer starts
 after middleware returns, and waits for each write before pulling more data.
 The server owns the prepared source and destroys Node Readables on cleanup,
-including HEAD. Pass `req.signal` to upstream I/O so cancellation can release
-resources even when an async generator is blocked inside an await.
+including HEAD.
+
+### Cancelling long-running response work
+
+When Orbyte detects a disconnected client or a stream write timeout, it
+aborts `req.signal`, stops pulling chunks and requests iterator cleanup
+without waiting for it to finish. **Cancellation is cooperative.** An async
+generator's `return()` queues behind a pending `next()`. If the generator is
+awaiting an operation that ignores cancellation, that operation can keep
+running and holding resources. Its `finally` block may never run if the
+operation never settles.
+
+Pass the signal into each cancellable operation. For example, this wait
+rejects with `AbortError` on cancellation, allowing the generator to unwind.
+
+```js
+import { setTimeout as delay } from "node:timers/promises";
+
+async function* updates(signal) {
+  yield "started\n";
+  await delay(10_000, undefined, { signal });
+  yield "finished\n";
+}
+
+app.get("/updates", (req, res) => {
+  res.stream(updates(req.signal), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+});
+```
+
+The stream's `writeTimeoutMs` also limits the wait for the next chunk.
+Choose an interval shorter than that deadline for a live feed. Acquire
+resources inside the generator and release them in `finally`. For a client
+library without signal support, use its own cancellation or deadline API.
+Checking `signal.throwIfAborted()` between operations prevents new work
+but cannot interrupt a pending call.

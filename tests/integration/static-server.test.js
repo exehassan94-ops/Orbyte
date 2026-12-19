@@ -44,6 +44,23 @@ async function fixture(t) {
   return root;
 }
 
+test("immutable caching requires explicit approval of the current content", async t => {
+  const root = await fixture(t);
+  const path = join(root, "app.js");
+  await writeFile(path, "abc");
+  const digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  const options = { immutable: (url, hash) => url === "/app.js" && hash === digest };
+  await assert.rejects(createStaticHandler(root, { immutable: true }), TypeError);
+  const request = await serve(t, root, options);
+  assert.equal((await request("/app.js")).headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+  const failed = await request("/app.js", "GET", 'If-Match: "stale"\r\n');
+  assert.equal(failed.status, 412);
+  assert.equal(failed.headers.get("Cache-Control"), "no-cache");
+  await writeFile(path, "xyz");
+  const updated = await serve(t, root, options);
+  assert.equal((await updated("/app.js")).headers.get("Cache-Control"), "no-cache");
+});
+
 test("static responses keep the validated file handle across pathname replacement", async t => {
   const root = await fixture(t);
   const path = join(root, "asset.txt");

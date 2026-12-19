@@ -13,9 +13,13 @@ const root = fileURLToPath(new URL("./dist/", import.meta.url));
 const missing = await readFile(new URL("./dist/404.html", import.meta.url), "utf8");
 const home = await readFile(new URL("./dist/index.html", import.meta.url), "utf8");
 // Only allow bundles referenced by this build, even if older files remain.
-const bundleLinks = /(?:src|href)="(\/bundles\/(?:app|missing|styles)-[a-f0-9]{24}\.(?:js|css))"/g;
-const bundles = new Set(Array.from((home + missing).matchAll(bundleLinks), m => m[1]));
-const serve = await createStaticHandler(root);
+const bundleLinks = /(?:src|href)="(\/bundles\/(?:app|missing|styles)-([a-f0-9]{24})\.(?:js|css))"/g;
+const bundles = new Map(Array.from((home + missing).matchAll(bundleLinks), m => [m[1], m[2]]));
+const serve = await createStaticHandler(root, {
+  immutable(path, digest) {
+    return bundles.get(path) === digest.slice(0, 24);
+  },
+});
 const app = createServer({
   host, port, limits: { maxBodyBytes: 0 },
   maxRequestsPerConnection: 100, requestTimeoutMs: 10000, idleTimeoutMs: 10000,

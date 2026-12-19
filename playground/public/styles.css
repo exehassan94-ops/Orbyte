@@ -40,6 +40,7 @@ header { position: sticky; top: 0; background: var(--bg); z-index: 5; border-bot
 .speech:hover { color: var(--bg); background: #c6ff25 }
 .speech::after { content: ""; position: absolute; bottom: -14px; left: 38%; width: 24px; height: 16px; background: inherit; clip-path: polygon(0 0,100% 0,100% 100%) }
 .speech svg { flex: none }
+.speech span { min-height: 3lh; display: grid; align-items: center; overflow-wrap: anywhere }
 .speech:disabled svg { display: none }
 .speech small { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
 .pause { color: var(--muted); font: 12px var(--mono); padding: 12px }

@@ -13,11 +13,16 @@ const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const mouse = matchMedia("(pointer: fine) and (hover: hover)");
 const messages = [
   line.textContent,
-  "I checked the server. Twice. No page.",
-  "I found 404. Is that what you wanted?",
-  "This route took a wrong turn.",
-  "No page here. Want a ride home?",
-  "I asked the router. It just shrugged.",
+  "404 — Even this page is ghosting you.",
+  "404 — Somehow, we're both lost.",
+  "404 — Not everything in life is meant to be found.",
+  "404 — Your expectations were clearly too high.",
+  "404 — This page doesn't exist just like your GIRLFRIEND.",
+  "404 — Skill issue, honestly.",
+  "404 — Wrong place, bestie.",
+  "404 — We listen and we don't judge. Actually, we do.",
+  "404 — Bro got rejected by a website",
+  "404 — Go back before you lose more aura.",
 ];
 let index = 0;
 let timer;

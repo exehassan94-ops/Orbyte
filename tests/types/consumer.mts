@@ -33,7 +33,10 @@ app.post("/items/:id", json({ limit: 512 }), (req, res) => {
   req.signal.throwIfAborted();
   res.status(201).json({ id, data: req.body, page: req.query.get("page") });
 });
-const serve = await createStaticHandler("./public", { maxFileBytes: 1024 });
+const serve = await createStaticHandler("./public", {
+  maxFileBytes: 1024,
+  immutable: (path, digest) => path === "/assets/" + digest + ".js",
+});
 await serve.refresh();
 app.use(serve);
 app.notFound((_, res) => res.empty());

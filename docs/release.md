@@ -18,9 +18,15 @@ These checks cover the listed versions and environment only.
 
 ## Verify a candidate
 
-Run `npm run check:release` before tagging. After publication, fetch tags and run
-`npm run check:release -- --published` to compare the local and origin tags,
-tagged manifest and npm latest version. This checks metadata, not artifact identity.
+Run `npm run check:release` before tagging. Keep the README current release
+and website on the last published version while preparing a candidate.
+Once npm latest and a public, stable GitHub release are available, fetch tags
+and run `npm run check:release -- --record-published`. This checks local and
+remote tags, the tagged manifest, npm latest and the GitHub release before
+writing `playground/published.json`. Update the README release and notes link,
+then run `npm run check:release -- --published` to verify without writing.
+Commit both files together and rebuild the website. These checks compare
+metadata only. They do not publish packages or verify artifact identity.
 
 1. Follow [installation](installation.md). Record the OS, Node version and
    npm version. Run `npm test` and investigate failures or skipped checks.

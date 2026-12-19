@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { listen, message } from "../conformance/wire.js";
 
 const persistent = "GET / HTTP/1.1\r\nHost: local\r\n\r\n";
@@ -125,6 +126,82 @@ test("a reset cancels a blocked producer and observes asynchronous cleanup error
     client.resetAndDestroy();
     await returned.promise;
     assert.ok(signal.aborted);
+  });
+
+for (const cause of ["client reset", "write timeout"]) {
+  test(cause + " cancels a signal-aware generator during a minute-long wait",
+    { timeout: 5000 }, async t => {
+      const started = Promise.withResolvers();
+      const cleaned = Promise.withResolvers();
+      let failure;
+      async function* body(signal) {
+        try {
+          yield "ready";
+          const work = delay(60_000, undefined, { signal, ref: false });
+          started.resolve(signal);
+          await work;
+          yield "late";
+        } catch (error) {
+          failure = error;
+          throw error;
+        } finally {
+          cleaned.resolve();
+        }
+      }
+      const { connect } = await listen(t, app => {
+        app.get("/", (req, res) => res.stream(body(req.signal)));
+      }, { writeTimeoutMs: cause === "client reset" ? 0 : 500 });
+      const client = connect();
+      const wire = cause === "write timeout" ? buffer(client) : null;
+      client.write(persistent);
+      const signal = await started.promise;
+      if (!wire) client.resetAndDestroy();
+      await cleaned.promise;
+      assert.ok(signal.aborted);
+      assert.equal(failure?.name, "AbortError");
+      assert.equal(failure.cause, signal.reason);
+      if (wire) assert.match((await wire).toString(), /5\r\nready\r\n$/);
+    });
+}
+
+test("disconnect cannot interrupt an await that ignores the request signal",
+  { timeout: 5000 }, async t => {
+    const started = Promise.withResolvers();
+    const aborted = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const cleaned = Promise.withResolvers();
+    const events = [];
+    async function* body(signal) {
+      try {
+        yield "ready";
+        signal.addEventListener("abort", () => aborted.resolve(), { once: true });
+        started.resolve();
+        await release.promise;
+        events.push("work finished");
+        yield "late";
+        events.push("unexpected extra pull");
+      } finally {
+        events.push("cleanup");
+        cleaned.resolve();
+      }
+    }
+    const { connect, exchange } = await listen(t, app => {
+      app.get("/", (req, res) => res.stream(body(req.signal)));
+      app.get("/health", (_, res) => res.text("ok"));
+    }, { writeTimeoutMs: 0 });
+    const client = connect();
+    client.write(persistent);
+    try {
+      await started.promise;
+      client.resetAndDestroy();
+      await aborted.promise;
+      assert.match(await exchange(message("GET /health")), /\r\n\r\nok$/);
+      assert.deepEqual(events, []);
+    } finally {
+      release.resolve();
+    }
+    await cleaned.promise;
+    assert.deepEqual(events, ["work finished", "cleanup"]);
   });
 
 test("HEAD and handler failures dispose prepared Readables without reading", async t => {

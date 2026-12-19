@@ -51,7 +51,7 @@ function byteRange(request, size, tag, strongDate) {
   return { start, end: Math.min(end, size - 1) };
 }
 
-async function sendAsset(path, matchesAsset, request, reply, strongLastModified) {
+async function sendAsset(path, matchesAsset, request, reply, { strongLastModified, immutable }) {
   const file = await openAsset(path);
   let transferred = false;
   try {
@@ -70,6 +70,12 @@ async function sendAsset(path, matchesAsset, request, reply, strongLastModified)
       "Cache-Control": "no-cache",
     };
     const status = conditionalStatus(request.headers, headers.ETag, modified);
+    if (status !== 412 && immutable) {
+      const digest = Buffer.from(asset.hash, "base64url").toString("hex");
+      if (immutable(request.path, digest) === true) {
+        headers["Cache-Control"] = "public, max-age=31536000, immutable";
+      }
+    }
     if (status) return reply.empty({ status, headers });
     const size = Number(info.size);
     const strongDate = strongLastModified && modified <= Date.now() ? headers["Last-Modified"] : null;
@@ -97,7 +103,12 @@ async function sendAsset(path, matchesAsset, request, reply, strongLastModified)
 export async function createStaticHandler(root, {
   maxFileBytes = 8 * 1024 * 1024,
   strongLastModified = false,
+  immutable,
 } = {}) {
+  if (immutable !== undefined && typeof immutable !== "function") {
+    throw new TypeError("Expected an immutable predicate");
+  }
+  const policy = { strongLastModified, immutable };
   if (typeof strongLastModified !== "boolean") {
     throw new TypeError("Expected a boolean for strongLastModified");
   }
@@ -118,7 +129,7 @@ export async function createStaticHandler(root, {
       const path = request.path.endsWith("/") ? request.path + "index.html" : request.path;
       const entry = await resolvePath(path);
       if (entry.kind !== "file") return reply.empty({ status: 404 });
-      await sendAsset(entry.path, matchesAsset, request, reply, strongLastModified);
+      await sendAsset(entry.path, matchesAsset, request, reply, policy);
     } catch (error) {
       if (error instanceof StaticPathError && error.code !== "FILESYSTEM_ERROR") {
         return reply.empty({ status: error.code === "INVALID_PATH" ? 400 : 404 });

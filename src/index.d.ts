@@ -158,6 +158,8 @@ export function createStaticHandler(root: string, options?: {
   maxFileBytes?: number;
   /** Enable date-based If-Range only when each version has a unique modification second. */
   strongLastModified?: boolean;
+  /** Return true only for public, versioned URLs that never change content. */
+  immutable?: (path: string, sha256Hex: string) => boolean;
 }): Promise<StaticHandler>;
 export function createServer(options?: ServerOptions): Application;
 export function json(options?: { limit?: number }): Handler;

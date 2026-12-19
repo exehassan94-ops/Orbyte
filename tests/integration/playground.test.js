@@ -1,15 +1,34 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { websiteConfig } from "../../playground/listener.js";
 import { canonicalOrigin, isPublished, movedPage, origin } from "../../playground/assets.js";
 import manifest from "../../package.json" with { type: "json" };
+import published from "../../playground/published.json" with { type: "json" };
 import { pages, project } from "../../playground/pages.js";
 
 const immutable = "public, max-age=31536000, immutable";
+
+test("an unpublished candidate does not change website release links", async t => {
+  const root = await mkdtemp(join(tmpdir(), "orbyte-candidate-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const site = join(root, "playground");
+  await mkdir(site);
+  await writeFile(join(root, "package.json"), JSON.stringify({ ...manifest, version: "99.0.0-dev.1" }));
+  for (const file of ["pages.js", "published.json"]) {
+    await copyFile(new URL("../../playground/" + file, import.meta.url), join(site, file));
+  }
+  const { release } = await import(pathToFileURL(join(site, "pages.js")).href);
+  assert.equal(release.tag, "v" + published.version);
+  assert.equal(release.npm, project.npm + "/v/" + published.version);
+  assert.equal(release.notes, project.repository + "/releases/tag/v" + published.version);
+});
 
 test("canonical origin defaults to package metadata and rejects unsafe overrides", () => {
   assert.equal(canonicalOrigin(), new URL(manifest.homepage).origin);
@@ -20,19 +39,25 @@ test("canonical origin defaults to package metadata and rejects unsafe overrides
   }
 });
 
-test("Render never redirects a page back to its own hostname", () => {
-  const host = new URL(origin).hostname;
+test("Render compares the normalized hostname and effective HTTPS port", () => {
+  const { hostname: host, port } = new URL(origin);
+  const effective = port || "443";
+  const same = [host.toUpperCase() + ":" + effective, host + ".:0" + effective];
+  const different = ["old." + host, host + ".example.org", "[::1]:3000",
+    host + ".:" + (effective === "10000" ? "8443" : "10000")];
+  (port ? different : same).push(host, host + ".", host + ":443");
   const query = "from=old&path=%2Fdocs%2F";
   for (const { path } of pages) {
-    for (const authority of [host, host.toUpperCase(), host + ":443", host + ".:10000"]) {
+    for (const authority of same) {
       assert.equal(movedPage(path, query, authority), null);
       assert.equal(movedPage(path + "index.html", query, authority), null);
     }
-    for (const other of ["old." + host, host + ".example.org", "[::1]:3000"]) {
+    for (const other of different) {
       assert.equal(movedPage(path, query, other), origin + path + "?" + query);
+      assert.equal(movedPage(path + "index.html", query, other), origin + path + "?" + query);
     }
   }
-  assert.equal(movedPage("/docs", query, host), null);
+  assert.equal(movedPage("/docs", query, host + ":" + effective), null);
 });
 
 test("legacy redirects preserve page paths and queries on the static origin", () => {
@@ -190,8 +215,8 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   const script = html.match(/<script type="module" src="(\/bundles\/app-[a-f0-9]{24}\.js)"/);
   assert.ok(script);
   const clientBundle = await (await fetch(base + script[1])).text();
-  assert.ok(clientBundle.includes(project.npm + "/v/" + manifest.version));
-  assert.ok(clientBundle.includes(project.repository + "/releases/tag/v" + manifest.version));
+  assert.ok(clientBundle.includes(project.npm + "/v/" + published.version));
+  assert.ok(clientBundle.includes(project.repository + "/releases/tag/v" + published.version));
   assert.ok(!clientBundle.includes(manifest.scripts["test:soak"]));
   const stages = html.match(/<div class="steps"[^>]*>(.*?)<\/div>/s)?.[1] ?? "";
   const names = [...stages.matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]);
@@ -208,9 +233,9 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.match(roadmap, /v0\.2\.0<\/span>Static files and HTTP uploads<small>Published/);
   assert.match(roadmap, /v0\.2\.1<\/span>Ports, routing and file downloads<small>Published/);
   assert.match(roadmap, /v0\.3\.0<\/span>Streaming uploads and diagnostics<small>Published/);
-  assert.equal(roadmap.match(/<span>([^<]+)<\/span>[^<]+<small>Latest<\/small>/)?.[1], "v" + manifest.version);
-  assert.ok(roadmap.includes("/Orbyte/releases/tag/v" + manifest.version + '"'));
-  assert.ok(roadmap.includes(project.npm + "/v/" + manifest.version + '">Orbyte v' + manifest.version + "</a>"));
+  assert.equal(roadmap.match(/<span>([^<]+)<\/span>[^<]+<small>Latest<\/small>/)?.[1], "v" + published.version);
+  assert.ok(roadmap.includes("/Orbyte/releases/tag/v" + published.version + '"'));
+  assert.ok(roadmap.includes(project.npm + "/v/" + published.version + '">Orbyte v' + published.version + "</a>"));
   assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.3.0"));
   assert.ok(roadmap.includes("/Orbyte/releases/tag/v0.2.1"));
   assert.equal(roadmap.match(/<small>Latest/g)?.length, 1);
@@ -235,6 +260,7 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
     .map((match) => match[1]).filter((path) => new URL(path, base).origin === base));
   assert.ok(assets.has("assets/server.svg"));
   assert.ok(assets.has("/assets/brand/orbyte-favicon.png"));
+  assert.equal((await fetch(base + "/assets/brand/orbyte-logo.png")).status, 404);
   assert.ok([...assets].some(path => /^\/bundles\/styles-[a-f0-9]{24}\.css$/.test(path)));
   assert.doesNotMatch(html, /<img\b[^>]*src="[^"]+\.png"/i);
   assert.ok(assets.has("LICENSE.txt"));

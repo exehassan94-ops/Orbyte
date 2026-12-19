@@ -1,4 +1,10 @@
 import manifest from "../package.json" with { type: "json" };
+import published from "./published.json" with { type: "json" };
+
+// The package manifest can describe an unpublished development candidate.
+if (published.name !== manifest.name || !/^\d+\.\d+\.\d+$/.test(published.version)) {
+  throw new Error("Invalid website release record");
+}
 
 export const project = {
   name: "Orbyte",
@@ -22,10 +28,10 @@ export const release = {
   title: "Orbyte server",
   summary: "is the latest release on npm.",
   description: "See what changed in this release.",
-  ...releaseDetails.get(manifest.version),
-  tag: "v" + manifest.version,
-  npm: project.npm + "/v/" + manifest.version,
-  notes: project.repository + "/releases/tag/v" + manifest.version,
+  ...releaseDetails.get(published.version),
+  tag: "v" + published.version,
+  npm: project.npm + "/v/" + published.version,
+  notes: project.repository + "/releases/tag/v" + published.version,
 };
 
 export const home = {

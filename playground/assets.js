@@ -43,8 +43,9 @@ const homepage = new URL(origin);
 export function movedPage(path, query, authority = "") {
   const target = redirects.get(path) ?? path;
   if (!pages.some(page => page.path === target)) return null;
-  // The parser validates Host. Ignore the port and optional DNS root dot.
-  const hostname = authority.replace(/:\d+$/, "").replace(/\.$/, "").toLowerCase();
-  if (hostname === homepage.hostname) return null;
+  // Host is parser-validated. Only an omitted HTTPS port defaults to 443.
+  const port = /:(\d+)$/.exec(authority);
+  const hostname = (port ? authority.slice(0, port.index) : authority).replace(/\.$/, "").toLowerCase();
+  if (hostname === homepage.hostname && Number(port?.[1] ?? 443) === Number(homepage.port || 443)) return null;
   return new URL(target, homepage).href + (query == null ? "" : "?" + query);
 }

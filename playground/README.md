@@ -61,16 +61,19 @@ with the command in [render.yaml](../render.yaml) and publish only
 The build fingerprints JavaScript and CSS under `/bundles/`. Apply the
 `Cache-Control: public, max-age=31536000, immutable` rule in `render.yaml`
 only to `/bundles/*`. For manually configured services, mirror the rule in
-the Render dashboard. Leave HTML and stable URLs revalidatable. Local Orbyte
-previews intentionally revalidate assets and allow only current bundle paths.
+the Render dashboard. Leave HTML and stable URLs revalidatable. Orbyte previews
+apply the same immutable policy only to current bundles whose filename hash
+matches the digest recorded during the static file scan.
 After deployment check the live bundle headers and confirm an unknown URL
 returns HTTP 404 with the generated `404.html` page and working recovery links.
 The existing site is managed manually. Do not create a duplicate Blueprint.
 Keep the workspace on Hobby without a card and monitor included usage.
 
 The original Render Node service redirects known page URLs to the canonical
-origin when awake. On the canonical hostname it serves pages
-directly and keeps local canonical redirects. The verification file stays
+origin when awake. The hostname and effective HTTPS port must both match
+to serve pages directly. An omitted port equals 443. A different port
+redirects to the configured origin, preserving the path and query.
+The verification file stays
 available on both hosts.
 Local previews continue to use Orbyte.
 
@@ -81,7 +84,9 @@ set `ORBYTE_CANONICAL_ORIGIN` to a bare HTTPS origin on both the static build
 and legacy service. Rebuild and restart after changing it. Paths, credentials,
 queries and fragments are rejected. This setting does not configure DNS.
 
-The latest tag and npm and GitHub links follow the root package version.
+The latest tag and npm and GitHub links follow [published.json](published.json).
+After publication, run `npm run check:release -- --record-published` from the
+repository root and follow the [release checks](../docs/release.md).
 Optional release descriptions in [pages.js](pages.js) apply only to their
 matching version. Unlisted versions use generic release text.
 The [page list](pages.js) drives canonical links, the sitemap and the public
@@ -172,7 +177,7 @@ stay out of the Orbyte engine and its npm archive.
 
 | Use | Original design file | Original size |
 | --- | --- | --- |
-| Site logo | [orbyte-logo.png](public/assets/brand/orbyte-logo.png) | 1254 × 1254 |
+| Site logo | [orbyte-logo.png](design/orbyte-logo.png) | 1254 × 1254 |
 | Banner | [orbyte-banner.png](design/orbyte-banner.png) | 2172 × 724 |
 | Browser tab icon | [orbyte-favicon.png](design/orbyte-favicon.png) | 1254 × 1254 |
 
