@@ -72,6 +72,19 @@ export function serializeHead({
   return Buffer.from(lines.join("\r\n") + "\r\n\r\n", "ascii");
 }
 
+// Encode directly into the final response. HEAD only needs the byte count.
+export function serializeUtf8({ body, method = "GET", ...options }) {
+  const length = Buffer.byteLength(body, "utf8");
+  const head = serializeHead({ ...options, method, length });
+  if (method === "HEAD" || !length) return head;
+  const wire = Buffer.allocUnsafe(head.length + length);
+  head.copy(wire);
+  if (wire.write(body, head.length, "utf8") !== length) {
+    throw new Error("Incomplete UTF-8 response");
+  }
+  return wire;
+}
+
 export function serializeResponse({ body = Buffer.alloc(0), method = "GET", ...options } = {}) {
   if (!Buffer.isBuffer(body)) throw new TypeError("Expected a Buffer body");
   const head = serializeHead({ ...options, method, length: body.length });

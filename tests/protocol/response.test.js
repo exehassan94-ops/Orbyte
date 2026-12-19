@@ -44,6 +44,21 @@ test("JSON encodes objects, strings and falsy values", () => {
   }
 });
 
+test("UTF-8 helpers preserve large payloads and HEAD lengths across encoding boundaries", () => {
+  for (const input of ["", "🙂\ud800", "é".repeat(524288)]) {
+    for (const helper of [text, html, json]) {
+      const expected = Buffer.from(helper === json ? JSON.stringify(input) : input);
+      const get = unpack(helper(input));
+      const head = unpack(helper(input, { method: "HEAD" }));
+      assert.deepEqual(get.body, expected);
+      assert.equal(head.body.length, 0);
+      for (const response of [get, head]) {
+        assert.ok(response.lines.includes("Content-Length: " + expected.length));
+      }
+    }
+  }
+});
+
 test("JSON rejects unsupported roots and circular references", () => {
   const cycle = {};
   cycle.self = cycle;

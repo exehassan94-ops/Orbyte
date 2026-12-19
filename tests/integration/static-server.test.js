@@ -190,6 +190,29 @@ test("timestamp drift admits unchanged bytes but rejects same-size edits", async
   assert.equal((await request("/asset")).status, 404);
 });
 
+test("static preconditions precede cache validation and range selection", async t => {
+  const root = await fixture(t);
+  await writeFile(join(root, "asset"), "abc");
+  const request = await serve(t, root);
+  const { headers } = await request("/asset");
+  const tag = headers.get("ETag");
+  const stale = "If-Unmodified-Since: Thu, 01 Jan 1970 00:00:00 GMT\r\n";
+  for (const method of ["GET", "HEAD"]) {
+    for (const field of [stale, 'If-Match: "old,*,tag"\r\n', "If-Match: W/" + tag + "\r\n"]) {
+      const result = await request("/asset", method, field + "If-None-Match: *\r\nRange: bytes=0-1\r\n");
+      assert.equal(result.status, 412);
+      assert.equal(result.body.length, 0);
+    }
+    for (const match of ["*", '"other,tag", ' + tag]) {
+      assert.equal((await request("/asset", method, "If-Match: " + match + "\r\n" + stale)).status, 200);
+    }
+    const date = headers.get("Last-Modified");
+    for (const value of [date, "invalid"]) {
+      assert.equal((await request("/asset", method, "If-Unmodified-Since: " + value + "\r\n")).status, 200);
+    }
+  }
+});
+
 test("cache validation honors ETag before dates on GET and HEAD", async t => {
   const request = await serve(t, example);
   const { headers } = await request("/");

@@ -106,6 +106,10 @@ value for accepted JSON. Only one consumer should read the stream.
 
 ## Response
 
+Text, HTML and JSON responses are buffered. Orbyte encodes UTF-8 directly
+into the outgoing buffer. HEAD computes the byte length without allocating
+the body buffer. JSON serialization still creates a string.
+
 Prepare one response. `res.status(code)` selects a final status from 200 to
 599. `res.setHeader(name, value)` sets a string header before preparation.
 An explicit Content-Type overrides the body helper default. Both return `res`. Inspect `res.statusCode` and `res.prepared` for state.

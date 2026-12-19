@@ -44,6 +44,42 @@ test("a pending observer cannot delay a response or the next connection", async 
   }
 });
 
+for (const errorChain of [false, true]) {
+  test(`timeout stops late next() in ${errorChain ? "error" : "normal"} middleware`, { timeout: 5000 }, async t => {
+    const gate = Promise.withResolvers();
+    const done = Promise.withResolvers();
+    let calls = 0;
+    let signal;
+    async function delayed(req, res, next) {
+      signal = req.signal;
+      await gate.promise;
+      try {
+        await next();
+        done.resolve(null);
+      } catch (error) {
+        done.resolve(error);
+      }
+    }
+    const { exchange } = await listen(t, app => {
+      if (errorChain) {
+        app.get("/", () => { throw new Error("route"); });
+        app.onError((_, req, res, next) => delayed(req, res, next));
+      } else {
+        app.use(delayed);
+        app.get("/", () => { calls++; });
+      }
+      app.onError(() => { calls++; });
+    }, { handlerTimeoutMs: 100 });
+    const wire = await exchange(message("GET /"));
+    gate.resolve();
+    assert.match(wire, /^HTTP\/1\.1 503 /);
+    assert.ok(signal.aborted);
+    const rejection = await done.promise;
+    assert.equal(calls, 0);
+    assert.equal(rejection, signal.reason);
+  });
+}
+
 test("an error handler cannot prepare a response after the deadline", async t => {
   const gate = Promise.withResolvers();
   const finished = Promise.withResolvers();

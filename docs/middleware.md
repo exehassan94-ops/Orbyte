@@ -28,6 +28,12 @@ observe downstream completion or catch errors. Work after the await runs in
 reverse order. Set headers before the reply is prepared. Downstream completion
 does not guarantee the client has received bytes.
 
+After a timeout or disconnect aborts `req.signal`, Orbyte stops dispatching
+new middleware, routes and error handlers. A pending handler that calls
+`next()` after cancellation receives a rejection with the abort reason.
+Pass the signal to cancellable I/O. Already running work must cooperate
+and completed side effects cannot be undone.
+
 ## Built-ins
 
 - `logger({ write })` calls a sync or async writer with `{ method, route }`.

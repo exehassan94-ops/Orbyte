@@ -223,3 +223,27 @@ One benchmark run with 16 clients and 10,000 validated replies took 1.071 s
 after warm-up. Orbyte measured 9,337 requests/s, median 1.171 ms, p95 4.412 ms,
 p99 8.088 ms, CPU 1,250 ms and lifetime peak RSS 135.9 MiB. Run-to-run
 variation precludes a speed comparison. Linux and other Node versions await CI.
+
+## Follow-up on 63fbcd2
+
+The owner authorized sequential fixes and local testing without publication.
+Each row includes a full Windows Node 26 run, 28 conformance tests, package
+and strict TypeScript checks, release checks, a website build, a benchmark
+and a 60-second soak. All final runs passed without skipped tests. The first
+temporary checkout lacked the TypeScript compiler. Installing the locked
+test dependencies and repeating the checks resolved that setup failure.
+
+| Area | Change | Targeted | Full suite | Soak rounds |
+| --- | --- | ---: | ---: | ---: |
+| 09 HTTP | Static If-Match and If-Unmodified-Since now precede cache and range selection | 22 | 255 | 1377 |
+| 07 Memory | Encode UTF-8 directly into the final response, skip HEAD body allocation | 21 | 256 | 1493 |
+| 08 Cancellation | Block new middleware dispatch after abort, including error chains | 29 | 258 | 1148 |
+| 13 Accessibility | Keep stage numbers in accessible names, underline inline links and align mobile button order with focus order | 6 | 258 | 1337 |
+
+Eight retained 1 MiB ASCII GET responses showed a sampled ArrayBuffer
+increase of 16 MiB before and 8 MiB after. These measurements depend on GC.
+After a slow benchmark, three alternating runs per revision measured median
+throughput of 3,527 requests/s at baseline and 3,463 with the engine changes.
+Results overlapped. Full HTTP compliance, cancellation of running application
+work, unbuffered output and real-device mobile behavior remain outside these
+test results. The generated stage names were checked in HTML.

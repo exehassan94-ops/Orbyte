@@ -6,7 +6,9 @@ export function validateMiddleware(stack) {
 
 export async function runMiddleware(stack, req, res, failure) {
   const handlingError = arguments.length === 4;
+  const signal = req.signal;
   async function dispatch(index, cause) {
+    signal?.throwIfAborted();
     if (index === stack.length) {
       if (handlingError) throw cause;
       return;

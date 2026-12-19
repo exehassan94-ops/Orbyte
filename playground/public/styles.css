@@ -91,7 +91,7 @@ code { font-family: var(--mono); color: var(--text); font-size: .9em }
 .controls button { height: 44px; padding: 0 16px }
 #previous .icon { transform: rotate(180deg) }
 .guide { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 40px }
-.guide p a { color: var(--text); text-decoration: underline; text-underline-offset: 4px }
+.band p a { color: var(--text); text-decoration: underline; text-underline-offset: 4px }
 .references { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px }
 .references a { justify-content: space-between; border-bottom: 1px solid var(--line); padding: 10px 0 }
 .editor { min-width: 0 }
@@ -182,8 +182,7 @@ footer .icon { vertical-align: middle }
   .scatter h1 { width: 100% }
   .intro, .explore { display: contents }
   .hero p { width: 100%; max-width: 580px; text-wrap: balance }
-  .fragment .btn { margin-top: 22px; order: 2 }
-  .fragment .primary { order: 1 }
+  .fragment .btn { margin-top: 22px; order: 1 }
   .two { grid-template-columns: 1fr; gap: 26px }
   .wrap { width: 88% }
   .foot { grid-template-columns: 2fr 3fr; position: relative }
@@ -198,7 +197,7 @@ footer .icon { vertical-align: middle }
   h1 em { white-space: nowrap }
   .hero p { font-size: 16px; max-width: 460px }
   .fragment .btn { width: min(100%,350px); height: 49px; margin-top: 10px }
-  .fragment .primary { margin-top: 24px }
+  .intro .btn { margin-top: 24px }
   .diagram { grid-template-columns: 1fr; margin-top: 25px }
   .steps { grid-template-columns: repeat(2,1fr); padding: 7px; border: 0; border-bottom: 1px solid var(--line) }
   .steps button { font-size: 13px; padding: 11px 7px; gap: 6px }

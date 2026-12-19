@@ -28,7 +28,8 @@ export function Architecture() {
         <div className="diagram">
           <div className="steps" aria-label="Request stages" role="group">
             {stages.map(([title], i) => (
-              <button key={i} aria-pressed={step === i} onClick={() => setStep(i)}>
+              <button key={i} aria-label={number(i + 1) + " " + title}
+                aria-pressed={step === i} onClick={() => setStep(i)}>
                 <span>{number(i + 1)}</span>{title}
               </button>
             ))}

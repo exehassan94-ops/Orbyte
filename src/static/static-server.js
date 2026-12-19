@@ -1,18 +1,36 @@
 import { openAsset, createAssetCheck, createPathResolver, StaticPathError } from "../security/path-validator.js";
 import { mimeType } from "./mime-types.js";
 
-function unchanged(request, tag, modified) {
-  const tags = request.headers.get("if-none-match");
-  if (tags) {
-    return tags.some(line => line.split(",").some(value => {
-      const item = value.trim();
-      return item === "*" || item.replace(/^W\//, "") === tag;
-    }));
-  }
-  const dates = request.headers.get("if-modified-since");
-  if (dates?.length !== 1) return false;
+function validatorDate(dates) {
+  if (dates?.length !== 1) return null;
   const date = new Date(dates[0]);
-  return dates[0] === date.toUTCString() && modified <= date;
+  return Number.isFinite(date.getTime()) && dates[0] === date.toUTCString() ? date : null;
+}
+
+function matchesTag(lines, tag, weak) {
+  if (lines.length === 1 && lines[0] === "*") return true;
+  // Commas inside quoted opaque tags are data, not list separators.
+  for (const line of lines) {
+    for (const [, item] of line.matchAll(/(?:^|,)[ \t]*((?:W\/)?"[^"]*")[ \t]*(?=,|$)/g)) {
+      if (item === tag || (weak && item === "W/" + tag)) return true;
+    }
+  }
+  return false;
+}
+
+// RFC 9110 §13.2.2 evaluates preconditions before cache hits and ranges.
+function conditionalStatus(fields, tag, modified) {
+  const match = fields.get("if-match");
+  if (match) {
+    if (!matchesTag(match, tag, false)) return 412;
+  } else {
+    const limit = validatorDate(fields.get("if-unmodified-since"));
+    if (limit && modified > limit) return 412;
+  }
+  const exclude = fields.get("if-none-match");
+  if (exclude) return matchesTag(exclude, tag, true) ? 304 : null;
+  const since = validatorDate(fields.get("if-modified-since"));
+  return since && modified <= since ? 304 : null;
 }
 
 // Ignore malformed or multipart requests. Only valid unsatisfiable ranges get 416.
@@ -48,7 +66,8 @@ async function sendAsset(path, matchesAsset, request, reply) {
       "Last-Modified": modified.toUTCString(),
       "Cache-Control": "no-cache",
     };
-    if (unchanged(request, headers.ETag, modified)) return reply.empty({ status: 304, headers });
+    const status = conditionalStatus(request.headers, headers.ETag, modified);
+    if (status) return reply.empty({ status, headers });
     const size = Number(info.size);
     const range = byteRange(request, size, headers.ETag);
     if (range?.unsatisfiable) {

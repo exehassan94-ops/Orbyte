@@ -59,7 +59,10 @@ streams. See [identity checks](architecture.md#static-path-resolution).
 
 Static responses include a strong SHA-256 ETag, Last-Modified and
 Cache-Control: no-cache. Clients can store and revalidate files. GET and
-HEAD support If-None-Match, which takes priority over If-Modified-Since.
+HEAD evaluate If-Match using strong comparison or, when absent,
+If-Unmodified-Since. Failed preconditions return 412 before cache validation
+or range selection. Dates use IMF-fixdate. If-None-Match uses weak
+comparison and takes priority over If-Modified-Since.
 Matching requests return 304 without a body.
 
 GET supports a single byte range, including suffix and open-ended ranges.
