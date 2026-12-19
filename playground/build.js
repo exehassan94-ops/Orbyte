@@ -58,6 +58,10 @@ const client = await build({
   write: false, minify: true, legalComments: "inline",
 });
 const script = await bundle("app", "js", client.outputFiles[0].contents);
+const missing = await build({
+  ...options, entryPoints: ["src/missing.js"], write: false, minify: true,
+});
+const robot = await bundle("missing", "js", missing.outputFiles[0].contents);
 
 for (const file of copiedAssets) {
   const source = await readFile(new URL("public/" + file, root));
@@ -78,7 +82,8 @@ for (const page of pages) {
   await emit(folder + "index.html", html);
 }
 await emit("404.html", template
-  .replace("<!--metadata-->", '<title>Page not found | Orbyte</title><meta name="robots" content="noindex">')
+  .replace("<!--metadata-->", '<title>Page not found | Orbyte</title><meta name="robots" content="noindex">' +
+    '<script type="module" src="' + robot + '"></script>')
   .replace("<!--app-->", await readFile(new URL("404.html", root), "utf8")));
 await emit("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: " + new URL("sitemap.xml", homepage).href + "\n");
 await emit("sitemap.xml", sitemap(homepage));

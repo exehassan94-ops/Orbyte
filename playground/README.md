@@ -40,6 +40,11 @@ stacked layout on smaller screens. The cursor ring and trailing dots are
 enabled for mouse input with fine pointer and hover support. Reduced motion
 disables the cursor effect and server animation.
 
+The 404 page shares the homepage cursor logic in `src/cursor.js`. Its own
+small module, `src/missing.js`, rotates the robot's messages. Click the bubble
+to change the message or pause animation to stop automatic updates. Reduced
+motion keeps the robot still and leaves message changes under manual control.
+
 Keep the developer name in [pages.js](pages.js) in sync with the author in
 [package.json](../package.json). Edit `developer` in [App.jsx](src/App.jsx)
 to change the email or phone number. These details appear in the public repository,

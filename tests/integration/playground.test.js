@@ -9,6 +9,8 @@ import { canonicalOrigin, isPublished, movedPage, origin } from "../../playgroun
 import manifest from "../../package.json" with { type: "json" };
 import { pages, project } from "../../playground/pages.js";
 
+const immutable = "public, max-age=31536000, immutable";
+
 test("canonical origin defaults to package metadata and rejects unsafe overrides", () => {
   assert.equal(canonicalOrigin(), new URL(manifest.homepage).origin);
   assert.equal(canonicalOrigin("https://DOCS.example.org:443/"), "https://docs.example.org");
@@ -75,6 +77,7 @@ async function checkSearchPages(base) {
     const { pathname } = new URL(url);
     const response = await get(pathname);
     assert.equal(response.headers.get("x-robots-tag"), null);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
     assert.match(response.headers.get("content-type"), /^text\/html/);
     const html = await response.text();
     documents.set(pathname, html);
@@ -243,8 +246,21 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
     const data = await response.text();
     assert.ok(data.length > 0);
     if (path.startsWith("/bundles/")) {
+      assert.equal(response.headers.get("cache-control"), immutable);
       const hash = createHash("sha256").update(data).digest("hex").slice(0, 24);
       assert.ok(path.includes("-" + hash + "."));
+      for (const [options, status] of [
+        [{ method: "HEAD" }, 200],
+        [{ headers: { Range: "bytes=0-3" } }, 206],
+        [{ headers: { "If-None-Match": response.headers.get("etag") } }, 304],
+      ]) {
+        const check = await fetch(new URL(path, base), options);
+        assert.equal(check.status, status);
+        assert.equal(check.headers.get("cache-control"), immutable);
+        await check.arrayBuffer();
+      }
+    } else {
+      assert.equal(response.headers.get("cache-control"), "no-cache", path);
     }
     if (path === "notices.txt") {
       for (const name of ["react", "react-dom", "scheduler"]) {
@@ -262,11 +278,18 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.equal(missing.headers.get("cache-control"), "no-store");
   const errorPage = await missing.text();
   assert.match(errorPage, /<h1>Page not found<\/h1>/);
+  const robot = errorPage.match(/src="(\/bundles\/missing-[a-f0-9]{24}\.js)"/);
+  assert.ok(robot);
+  const behavior = await fetch(base + robot[1]);
+  assert.equal(behavior.status, 200);
+  assert.equal(behavior.headers.get("cache-control"), immutable);
+  assert.match(await behavior.text(), /pointermove/);
   assert.match(errorPage, /href="\/docs\/"/);
   assert.match(errorPage, /name="robots" content="noindex"/);
   assert.equal(errorPage, await readFile(new URL("../../playground/dist/404.html", import.meta.url), "utf8"));
   const absent = await fetch(base + "/bundles/app-000000000000000000000000.js", { method: "HEAD" });
   assert.equal(absent.status, 404);
+  assert.equal(absent.headers.get("cache-control"), "no-store");
   assert.equal(await absent.text(), "");
 });
 

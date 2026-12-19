@@ -23,6 +23,26 @@ async function checkPages() {
     if (doc.location.pathname === "/404.html") {
       check(doc.querySelector("h1").textContent === "Page not found", label + " error title");
       check(doc.querySelector('a[href="/docs/"]')?.offsetWidth > 0, label + " recovery link");
+      const speech = doc.querySelector(".speech");
+      const before = speech.textContent;
+      speech.click();
+      check(before !== speech.textContent, label + " robot message");
+      const pause = doc.querySelector(".pause");
+      if (!pause.hidden) {
+        pause.click();
+        check(doc.querySelector(".robot.still"), label + " pause animation");
+        pause.click();
+        check(!doc.querySelector(".robot.still"), label + " resume animation");
+      }
+      const trail = doc.querySelector(".trail");
+      check(trail.children.length === 12, label + " cursor dots");
+      const win = frame.contentWindow;
+      if (win.matchMedia("(pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+        doc.dispatchEvent(new win.PointerEvent("pointermove", { pointerType: "mouse", clientX: 60, clientY: 80 }));
+        check(!trail.hidden, label + " active cursor");
+        doc.dispatchEvent(new win.Event("pointerleave"));
+        check(trail.hidden, label + " cursor cleanup");
+      }
       continue;
     }
     if (doc.location.pathname !== "/") {
