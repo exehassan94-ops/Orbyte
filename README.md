@@ -12,7 +12,7 @@ built on TCP sockets. Created by A. Obaid and published on npm as
 connections, parses requests and writes responses using Node.js `net` and
 `tls` with no runtime dependencies.
 
-[Live website](https://orbyte-qs8g.onrender.com/) · [npm](https://www.npmjs.com/package/orbyte-server) · [Developer guides](https://github.com/exehassan94-ops/Orbyte/tree/main/docs) · [Release notes](https://github.com/exehassan94-ops/Orbyte/blob/main/CHANGELOG.md)
+[Live website](https://orbyte-server.onrender.com/) · [npm](https://www.npmjs.com/package/orbyte-server) · [Developer guides](https://github.com/exehassan94-ops/Orbyte/tree/main/docs) · [Release notes](https://github.com/exehassan94-ops/Orbyte/blob/main/CHANGELOG.md)
 
 ## Quick start
 

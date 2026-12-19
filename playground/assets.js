@@ -1,4 +1,5 @@
 import { pages } from "./pages.js";
+import manifest from "../package.json" with { type: "json" };
 
 export const copiedAssets = [
   "assets/brand/orbyte-banner.png",
@@ -20,4 +21,11 @@ for (const { path } of pages) {
 
 export function isPublished(path) {
   return published.has(path);
+}
+
+// Only registered pages move. Verification files and assets stay available.
+export function movedPage(path, query) {
+  const target = redirects.get(path) ?? path;
+  if (!pages.some(page => page.path === target)) return null;
+  return new URL(target, manifest.homepage).href + (query == null ? "" : "?" + query);
 }

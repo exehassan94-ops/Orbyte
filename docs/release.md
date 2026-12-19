@@ -1,8 +1,7 @@
 # Release checks
 
 The [repository](https://github.com/exehassan94-ops/Orbyte) is public.
-The [website](https://orbyte-qs8g.onrender.com/) runs on Orbyte on Render's
-Free plan. Deployments are manual. The first npm preview is
+The [website](https://orbyte-server.onrender.com/) uses Render Static Sites. Deployments are manual. The first npm preview is
 `orbyte-server@0.1.0`. Only the root package is intended for npm.
 Keep the React playground private.
 

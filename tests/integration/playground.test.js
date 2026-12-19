@@ -4,11 +4,22 @@ import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { websiteConfig } from "../../playground/listener.js";
-import { isPublished } from "../../playground/assets.js";
+import { isPublished, movedPage } from "../../playground/assets.js";
 import { pages, project } from "../../playground/pages.js";
 
+test("legacy redirects preserve page paths and queries on the static origin", () => {
+  for (const { path } of pages) {
+    const destination = "https://orbyte-server.onrender.com" + path;
+    assert.equal(movedPage(path), destination);
+    assert.equal(movedPage(path + "index.html", "from=old"), destination + "?from=old");
+  }
+  assert.equal(movedPage("/docs"), "https://orbyte-server.onrender.com/docs/");
+  assert.equal(movedPage("//example.org"), null);
+  assert.equal(movedPage("/google970fbb28caf0d059.html"), null);
+});
+
 async function checkSearchPages(base) {
-  const origin = "https://orbyte-qs8g.onrender.com";
+  const origin = "https://orbyte-server.onrender.com";
   const manifest = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
   const icon = "/assets/brand/orbyte-favicon.png";
   const get = async path => {

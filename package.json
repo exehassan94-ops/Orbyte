@@ -16,7 +16,7 @@
   "license": "MIT",
   "author": "A. Obaid",
   "description": "Orbyte is a JavaScript web framework for Node.js with its own HTTP/1.1 server built on TCP sockets.",
-  "homepage": "https://orbyte-qs8g.onrender.com/",
+  "homepage": "https://orbyte-server.onrender.com/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/exehassan94-ops/Orbyte.git"

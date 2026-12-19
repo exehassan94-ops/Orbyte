@@ -31,11 +31,11 @@ function Overview() {
       The <a href={project.repository}>Orbyte GitHub repository</a> contains the MIT-licensed engine,
       examples and tests. The server has no runtime package dependencies.</p>
     <h2>What happens when you open this page?</h2>
-    <p>Render handles public HTTPS and forwards the request to Orbyte. Inside the
-      server, Node.js provides the TCP socket. Orbyte reads the incoming bytes,
+    <p>Render’s CDN serves this prebuilt page over HTTPS. When you preview it
+      locally, Node.js provides the TCP socket. Orbyte reads the incoming bytes,
       parses the HTTP request line and headers, and checks message boundaries.
       Its HTTP engine works without Express, Fastify or Node’s built-in HTTP server.</p>
-    <p>For this guide, the website checks the path against its public file list.
+    <p>The local preview checks the path against its public file list.
       Orbyte then sends the HTML generated at build time. You can also
       <a href="/#architecture"> follow a request through the engine</a> step by step.</p>
     <h2>What can you build?</h2>

@@ -30,26 +30,17 @@ generated HTML and JavaScript bundle. Run
 `node --test tests/integration/playground.test.js` to check the contact links,
 navigation and assets through Orbyte's HTTP engine.
 
-## Render free web service
+## Render Static Site
 
-The repository's [Render Blueprint](../render.yaml) defines one Free Node
-web service. Use the repository root as the working directory so the
-website can import Orbyte's engine from `src/`. The build installs the
-locked website dependencies, including the build tool, and generates
-`playground/dist/`. No database, disk or custom domain is required.
+The public site uses Render's free static CDN. Build from the repository root
+with the command in [render.yaml](../render.yaml) and publish only
+`playground/dist`. Keep the root directory blank and avoid a catch-all rewrite.
+The existing site is managed manually. Do not create a duplicate Blueprint.
+Keep the workspace on Hobby without a card and monitor included usage.
 
-Render sets `RENDER=true` and supplies `PORT`. On Render, the start command
-serves prebuilt assets on `0.0.0.0` using Orbyte. Locally it keeps the
-loopback address and optional command-line port. The health check requests
-`/` so a missing home page fails the check. Render handles public HTTPS.
-
-Before creating a service, make sure the intended changes are on GitHub
-and review the Blueprint preview. Use a free workspace without a payment
-method and confirm the instance is **Free**. Stop if prompted for payment.
-The Blueprint disables automatic service deploys. Use the assigned
-`onrender.com` URL and check the home page, interactive examples and CSS
-after deployment. [Free services](https://render.com/docs/free) can sleep
-after 15 idle minutes and have monthly allowances.
+The original Render Node service redirects known page URLs to the package
+homepage's origin when awake. Keep the verification file available there.
+Local previews continue to use Orbyte.
 
 ## Search and public routes
 
@@ -72,14 +63,14 @@ The social banner is for link previews and isn't loaded as a page image.
    Commit the source files, including the verification file. Leave generated
    output out of Git. Push to `main` when ready and check GitHub Actions.
 2. In the [Render dashboard](https://dashboard.render.com/), open the existing
-   **orbyte** service and select **Manual Deploy → Deploy latest commit**.
-   Check the commit and wait for **Live**. Keep the current build and start
+   **orbyte-server** service and select **Manual Deploy → Deploy latest commit**.
+   Check the commit and wait for **Live**. Keep the current build and publish
    commands in [render.yaml](../render.yaml). See [Render deploys](https://render.com/docs/deploys).
-3. Open the [verification file](https://orbyte-qs8g.onrender.com/google970fbb28caf0d059.html)
+3. Open the [verification file](https://orbyte-server.onrender.com/google970fbb28caf0d059.html)
    in a private window. Confirm HTTP 200 without a redirect or sign-in and
    exactly `google-site-verification: google970fbb28caf0d059.html`.
-   Check [robots.txt](https://orbyte-qs8g.onrender.com/robots.txt) and
-   [sitemap.xml](https://orbyte-qs8g.onrender.com/sitemap.xml). Open each
+   Check [robots.txt](https://orbyte-server.onrender.com/robots.txt) and
+   [sitemap.xml](https://orbyte-server.onrender.com/sitemap.xml). Open each
    listed URL directly. Confirm HTTPS, HTTP 200 and the expected canonical link.
 4. Check the guides in Google's [Rich Results Test](https://search.google.com/test/rich-results)
    and the homepage in the [Schema.org validator](https://validator.schema.org/).
@@ -87,7 +78,7 @@ The social banner is for link previews and isn't loaded as a page image.
 ### Google Search Console checklist
 
 1. In [Search Console](https://search.google.com/search-console), select the
-   URL-prefix property `https://orbyte-qs8g.onrender.com/`. Choose **HTML file**
+   URL-prefix property `https://orbyte-server.onrender.com/`. Choose **HTML file**
    and **Verify**. A Domain property requires DNS verification. Use the
    URL-prefix option for this file. See [ownership verification](https://support.google.com/webmasters/answer/9008080).
 2. Under **Indexing → Sitemaps**, enter `sitemap.xml` after the site prefix.
@@ -97,11 +88,11 @@ The social banner is for link previews and isn't loaded as a page image.
 3. Paste the full homepage URL into **URL inspection**. Choose **Test live URL**.
    Check that crawling and indexing are allowed and inspect the returned HTML.
    Select **Request indexing** for new or updated content. Repeat for
-   [Documentation](https://orbyte-qs8g.onrender.com/docs/),
-   [What is Orbyte?](https://orbyte-qs8g.onrender.com/docs/what-is-orbyte/),
-   [Getting started](https://orbyte-qs8g.onrender.com/docs/getting-started/),
-   [Routing](https://orbyte-qs8g.onrender.com/docs/routing/) and
-   [Middleware](https://orbyte-qs8g.onrender.com/docs/middleware/).
+   [Documentation](https://orbyte-server.onrender.com/docs/),
+   [What is Orbyte?](https://orbyte-server.onrender.com/docs/what-is-orbyte/),
+   [Getting started](https://orbyte-server.onrender.com/docs/getting-started/),
+   [Routing](https://orbyte-server.onrender.com/docs/routing/) and
+   [Middleware](https://orbyte-server.onrender.com/docs/middleware/).
    A live test or request does not confirm indexing. Check the indexed result
    later in [URL inspection](https://support.google.com/webmasters/answer/9012289).
 4. Review **Indexing → Pages** for submitted URLs. Inspect affected pages,
@@ -118,16 +109,14 @@ The social banner is for link previews and isn't loaded as a page image.
 
 ## Website security
 
-The website serves only the public files listed in `assets.js`. Never put
+The local preview serves only the public files listed in `assets.js`. Never put
 credentials in client code, public assets or build definitions. Contact
 details in the footer are public. The site has no accounts, cookies,
 database or write endpoints. The listener accepts zero body bytes, caps
 each connection at 100 requests and applies 10-second request and idle
-timeouts. These limits apply only to the website.
+timeouts. These limits apply only to the Node listener.
 
-Render handles HTTP redirects and TLS. The site sends a one-year HSTS policy
-on Render. Local previews use HTTP. The content security policy blocks
-outbound script connections, form submissions and framing.
+Render handles HTTPS. Configure static response headers in the dashboard as listed in render.yaml. Local previews use HTTP.
 
 Run `npm audit`, `npm --prefix playground audit` and
 `npm --prefix tests/types audit` from the repository root to check all
