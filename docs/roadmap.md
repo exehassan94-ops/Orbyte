@@ -1,7 +1,8 @@
 # Orbyte roadmap
 
 The twelve [original phases](specification.md#5-development-roadmap) are complete.
-Version 0.3.0 adds opt-in streaming uploads, connection diagnostics and stricter validation.
+Version 0.3.1 improves static preconditions, cancellation and response memory use.
+Version 0.3.0 added opt-in streaming uploads, connection diagnostics and stricter validation.
 The first public preview was v0.1.0. Version 0.2.1 added decimal port strings,
 HTTP/1.0 support and static file revalidation. See the [changelog](../CHANGELOG.md)
 for release details. Full HTTP/1.1 compliance has not been established.

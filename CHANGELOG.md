@@ -1,5 +1,12 @@
 # Orbyte release notes
 
+## 0.3.1
+
+- Honor If-Match and If-Unmodified-Since before cache validation and byte ranges on static GET and HEAD requests.
+- Stop dispatching middleware and error handlers after cancellation. Already-running work still requires cooperative cancellation.
+- Avoid an extra UTF-8 copy for text, HTML and JSON replies and skip body encoding on HEAD.
+- Update the npm homepage, prevent legacy self-redirects and improve website accessibility.
+
 ## 0.3.0
 
 - Reject unknown server options and invalid settings at startup. Custom loggers must provide both info and error methods.

@@ -1,6 +1,6 @@
 # API reference
 
-Orbyte v0.3.0 exports [`createStaticHandler`](static-files.md),
+Orbyte v0.3.1 exports [`createStaticHandler`](static-files.md),
  `createServer` and three [middleware
 factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 `src/` are internal. See the [quick start](getting-started.md) for a complete app.

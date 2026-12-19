@@ -86,7 +86,7 @@ function Roadmap() {
         <div>
           <span className="label">05 / Roadmap</span>
           <h2>Engine status.</h2>
-          <p><a href="https://www.npmjs.com/package/orbyte-server/v/0.3.0">Orbyte v0.3.0</a> adds streaming uploads, operational events and stricter configuration checks.</p>
+          <p><a href="https://www.npmjs.com/package/orbyte-server/v/0.3.1">Orbyte v0.3.1</a> improves static file requests, cancellation and response memory use.</p>
           <a className="text-link" href="https://github.com/exehassan94-ops/Orbyte/issues">
             Report an issue <Icon name="out" />
           </a>
@@ -125,8 +125,12 @@ function Roadmap() {
             <p>Pass <code>process.env.PORT</code> directly to <code>app.listen</code>. This release also improves error handling and adds HTTP/1.0, cache validation and single byte ranges. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.2.1">Release notes <Icon name="out" /></a></p>
           </details>
           <details>
-            <summary className="milestone"><span>v0.3.0</span>Streaming uploads and diagnostics<small>Latest</small></summary>
+            <summary className="milestone"><span>v0.3.0</span>Streaming uploads and diagnostics<small>Published</small></summary>
             <p>Enable <code>streamBodies</code> to read uploads incrementally or use <code>onEvent</code> to monitor requests and timeouts. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.3.0">Release notes <Icon name="out" /></a></p>
+          </details>
+          <details>
+            <summary className="milestone"><span>v0.3.1</span>Static files, cancellation and memory<small>Latest</small></summary>
+            <p>Orbyte checks file preconditions before serving ranges, stops middleware dispatch after cancellation and reduces copying for UTF-8 responses. <a href="https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.3.1">Release notes <Icon name="out" /></a></p>
           </details>
         </div>
       </div>
