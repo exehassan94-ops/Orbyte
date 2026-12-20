@@ -2,6 +2,7 @@ node_modules/
 playground/.build/
 playground/dist/
 coverage/
+.indexnow-state.json
 .nyc_output/
 *.log
 .env

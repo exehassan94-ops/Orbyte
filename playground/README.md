@@ -105,6 +105,21 @@ returns HTTP 200 and the original XML without a redirect. Then select Verify in
 Bing Webmaster Tools and submit the [sitemap](https://orbyte-server.onrender.com/sitemap.xml).
 The social banner is for link previews and isn't loaded as a page image.
 
+### IndexNow
+
+Generate a unique 32-character lowercase hexadecimal key using
+`node -p "require('node:crypto').randomBytes(16).toString('hex')"`.
+Set the same `INDEXNOW_KEY` in the Render static site's build environment
+and the GitHub Actions repository secrets. Never reuse a password or API
+credential. The [IndexNow protocol](https://www.indexnow.org/documentation)
+requires a publicly accessible ownership file at `/<key>.txt`.
+
+Redeploy the static site, then run the IndexNow workflow on main. It checks
+the ownership file and live canonical pages daily at 05:37 UTC. The first
+run or a cache miss submits all eligible pages. Later runs compare HTML
+hashes and submit changed or new pages. Removed URLs need separate handling.
+An accepted notification does not guarantee indexing.
+
 ### Deployment checklist
 
 1. Run `npm --prefix playground run build` and `npm test` from the repository root.

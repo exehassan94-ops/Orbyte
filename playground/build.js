@@ -87,3 +87,8 @@ await emit("404.html", template
   .replace("<!--app-->", await readFile(new URL("404.html", root), "utf8")));
 await emit("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: " + new URL("sitemap.xml", homepage).href + "\n");
 await emit("sitemap.xml", sitemap(homepage));
+const indexKey = process.env.INDEXNOW_KEY;
+if (indexKey) {
+  if (!/^[a-f0-9]{32}$/.test(indexKey)) throw new Error("Invalid IndexNow key format");
+  await emit(indexKey + ".txt", indexKey);
+}
