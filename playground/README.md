@@ -96,9 +96,13 @@ The homepage hydrates after rendering. The guides work without JavaScript.
 Hash links, redirects, verification files, repository documents and assets
 stay out of the sitemap. GitHub hosts the longer reference documents.
 
-Keep [Google's verification file](public/google970fbb28caf0d059.html) in
-the public assets permanently, including after verification. The build copies it
+Keep [Google's verification file](public/google970fbb28caf0d059.html) and
+[Bing's original XML](public/BingSiteAuth.xml) in the public assets and
+the `copiedAssets` list permanently, including after verification. The build copies both
 byte for byte and generates `robots.txt` and `sitemap.xml` in `dist/`.
+After deploying, check that [BingSiteAuth.xml](https://orbyte-server.onrender.com/BingSiteAuth.xml)
+returns HTTP 200 and the original XML without a redirect. Then select Verify in
+Bing Webmaster Tools and submit the [sitemap](https://orbyte-server.onrender.com/sitemap.xml).
 The social banner is for link previews and isn't loaded as a page image.
 
 ### Deployment checklist

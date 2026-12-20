@@ -69,6 +69,7 @@ test("legacy redirects preserve page paths and queries on the static origin", ()
   assert.equal(movedPage("/docs"), origin + "/docs/");
   assert.equal(movedPage("//example.org"), null);
   assert.equal(movedPage("/google970fbb28caf0d059.html"), null);
+  assert.equal(movedPage("/BingSiteAuth.xml", null, "legacy.example.org"), null);
 });
 
 async function checkSearchPages(base) {
@@ -199,6 +200,12 @@ test("Orbyte serves the pre-rendered React website and its assets", { timeout: 4
   assert.equal(verification.status, 200);
   assert.deepEqual(Buffer.from(await verification.arrayBuffer()),
     Buffer.from("google-site-verification: google970fbb28caf0d059.html"));
+  const bing = await fetch(base + "/BingSiteAuth.xml", { redirect: "error" });
+  assert.equal(bing.status, 200);
+  assert.equal(bing.headers.get("content-type"), "application/xml");
+  const original = await readFile(new URL("../../playground/public/BingSiteAuth.xml", import.meta.url));
+  assert.deepEqual(Buffer.from(await bing.arrayBuffer()), original);
+  assert.deepEqual(await readFile(new URL("../../playground/dist/BingSiteAuth.xml", import.meta.url)), original);
   const page = await fetch(base);
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
