@@ -1,6 +1,6 @@
 # ORBYTE
 
-Current release **v0.3.1**. [Release notes](https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.3.1)
+Current release **v0.4.0**. [Release notes](https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.4.0)
 
 [![npm version](https://img.shields.io/npm/v/orbyte-server?color=B6F500&labelColor=101211)](https://www.npmjs.com/package/orbyte-server)
 [![MIT license](https://img.shields.io/badge/license-MIT-B6F500?labelColor=101211)](https://github.com/exehassan94-ops/Orbyte/blob/main/LICENSE)

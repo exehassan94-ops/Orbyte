@@ -17,6 +17,11 @@ export const project = {
 
 // Editorial details stay tied to the version they describe.
 const releaseDetails = new Map([
+  ["0.4.0", {
+    title: "Modular routers",
+    summary: "adds a public Router() for modular routes and nested mounting.",
+    description: "Group routes and middleware in a Router, nest routers and mount them with app.use(prefix, router) on the same resolver as app routes.",
+  }],
   ["0.3.1", {
     title: "Static files, cancellation and memory",
     summary: "improves static file requests, cancellation and response memory use.",
