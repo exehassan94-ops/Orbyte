@@ -1,5 +1,9 @@
 # Orbyte release notes
 
+## 0.4.0
+
+- Add a public `Router()` export for modular routes, router-level middleware and nested routers, mounted with `app.use(prefix, router)`. See [routing](docs/routing.md#modular-routers).
+
 ## 0.3.1
 
 - Honor If-Match and If-Unmodified-Since before cache validation and byte ranges on static GET and HEAD requests.

@@ -2,6 +2,7 @@ import { listenHttp } from "../http/http-server.js";
 import { beginErrorResponse } from "../http/reply.js";
 import { resolveConfig } from "./config.js";
 import { METHODS, Router } from "../router/router.js";
+import { compileRouter, isRouter } from "../router/modular-router.js";
 import { runMiddleware, validateMiddleware } from "../middleware/middleware-engine.js";
 
 export function createServer(options = {}) {
@@ -60,6 +61,16 @@ export function createServer(options = {}) {
     },
 
     use(...handlers) {
+      const mount = typeof handlers[0] === "string" ? 1 : 0;
+      if (mount || isRouter(handlers[0])) {
+        if (handlers.length !== mount + 1 || !isRouter(handlers[mount])) {
+          throw new TypeError("Expected app.use(path, router) or app.use(router)");
+        }
+        for (const { method, path, handlers: stack } of compileRouter(handlers[mount], mount ? handlers[0] : "/")) {
+          router.register(method, path, (req, res) => runMiddleware(stack, req, res));
+        }
+        return app;
+      }
       validateMiddleware(handlers);
       globalStack.push(...handlers);
       return app;

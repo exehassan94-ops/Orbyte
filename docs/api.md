@@ -42,6 +42,7 @@ middleware. See [configuration](configuration.md) for every option.
 | --- | --- |
 | `app.get(path, ...handlers)` | Registers GET. The same signature applies to `post`, `put`, `patch`, `delete`, `head` and `options`. |
 | `app.use(...handlers)` | Registers global middleware, including for unmatched requests. |
+| `app.use(path, router)` / `app.use(router)` | Mounts a [Router](routing.md#modular-routers) under a prefix. |
 | `app.onError(...handlers)` | Registers error middleware with `(error, req, res, next)`. |
 | `app.notFound(render)` | Registers the automatic 404 renderer. |
 | `app.errorPage(status, render)` | Registers one renderer for a 400–599 status. See [error handling](error-handling.md). |

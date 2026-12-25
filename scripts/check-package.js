@@ -45,7 +45,7 @@ try {
     import assert from "node:assert/strict";
     import * as api from "orbyte-server";
     import { mkdir, writeFile } from "node:fs/promises";
-    assert.deepEqual(Object.keys(api).sort(), ["cors", "createServer", "createStaticHandler", "json", "logger"]);
+    assert.deepEqual(Object.keys(api).sort(), ["Router", "cors", "createServer", "createStaticHandler", "json", "logger"]);
     await assert.rejects(import("orbyte-server/src/index.js"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
     const app = api.createServer({ port: 0 });
     app.use(api.logger({ write() {} }), api.cors());

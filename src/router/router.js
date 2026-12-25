@@ -8,7 +8,7 @@ function allowedMethods(methods) {
   ).join(", ");
 }
 // Match the encoded path syntax accepted by the request-line parser, excluding queries.
-const PATH = /^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*$/;
+export const PATH = /^\/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*$/;
 
 function canonical(path) {
   return path.replace(/%[a-fA-F0-9]{2}/g, escape => escape.toUpperCase());

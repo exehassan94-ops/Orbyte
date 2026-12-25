@@ -20,6 +20,37 @@ app.delete("/items/:id", (_, res) => res.empty());
 `GET /items/42?tag=tcp&tag=http` returns `{"id":"42","tags":["tcp","http"]}`.
 The DELETE example demonstrates a 204 response without storing data.
 
+## Modular routers
+
+`Router()` groups routes and middleware so they can be mounted under a prefix.
+
+```js
+import { createServer, Router, json } from "orbyte-server";
+
+const app = createServer();
+const users = Router();
+users.get("/", (_, res) => res.json({ message: "Users fetched" }));
+users.get("/:id", (req, res) => res.json({ id: req.params.id }));
+users.post("/", (_, res) => res.status(201).json({ message: "User created" }));
+
+app.use(json());
+app.use("/api/users", users);
+```
+
+- `get`, `post`, `put`, `patch`, `delete`, `head` and `options` accept one or more handlers.
+- `router.use(...middleware)` runs before routes declared after it. Nest with `router.use("/prefix", child)`.
+- Mounting copies the routes into the app's own resolver, so params, `req.route`, HEAD,
+  OPTIONS, 404, 405 with `Allow`, and duplicate detection behave exactly like `app.get`.
+  A conflicting route throws when `app.use` runs.
+- Order: global `app.use` middleware, router middleware (outer first), route handlers.
+  Errors reach `app.onError`.
+- A path of `/` under a prefix maps to the prefix itself. Trailing slashes on prefixes are removed.
+- A router locks on its first mount, so registering afterward throws. One router can be mounted at several prefixes.
+- Router middleware runs only for that router's routes, not for unmatched paths under the prefix.
+  Path-scoped plain middleware (`router.use("/x", fn)`) is not supported.
+
+Run `node examples/router/server.js` to try it.
+
 ## Matching rules
 
 1. Register a path starting with `/`. Keep query strings out of the pattern.

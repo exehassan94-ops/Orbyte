@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { createServer, createStaticHandler, cors, json, logger, type Handler } from "orbyte-server";
+import { Router, createServer, createStaticHandler, cors, json, logger, type Handler } from "orbyte-server";
 
 const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
 createServer({ streamBodies: true }).post("/upload", async (req, res) => {
@@ -80,3 +80,10 @@ app.get("/", (req, res) => {
   // @ts-expect-error The byte length must be numeric.
   res.stream(chunks(), { length: "3" });
 });
+
+const api = Router();
+api.get("/users/:id", (req, res) => { req.params.id.toUpperCase(); res.json({}); });
+api.use(trace).use("/nested", Router().post("/x", (_, res) => res.empty()));
+app.use("/api", api).use(Router());
+// @ts-expect-error Mount paths need a router.
+app.use("/api", trace);

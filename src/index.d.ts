@@ -131,6 +131,25 @@ type Route = <Path extends string>(
 ) => Application;
 type ListeningCallback = (address: AddressInfo) => void | Promise<void>;
 
+export interface Router {
+  get: RouterRoute;
+  post: RouterRoute;
+  put: RouterRoute;
+  patch: RouterRoute;
+  delete: RouterRoute;
+  head: RouterRoute;
+  options: RouterRoute;
+  /** Run middleware before routes declared after this call. */
+  use(handler: Handler, ...rest: Handler[]): this;
+  /** Nest another router under a prefix. */
+  use(path: string, router: Router): this;
+  use(router: Router): this;
+}
+
+type RouterRoute = <Path extends string>(
+  path: Path, handler: Handler<NoInfer<Path>>, ...rest: Handler<NoInfer<Path>>[]
+) => Router;
+
 export interface Application {
   get: Route;
   post: Route;
@@ -140,6 +159,9 @@ export interface Application {
   head: Route;
   options: Route;
   use(handler: Handler, ...rest: Handler[]): this;
+  /** Mount a Router under a prefix. Routes are registered immediately. */
+  use(path: string, router: Router): this;
+  use(router: Router): this;
   onError(handler: ErrorHandler, ...rest: ErrorHandler[]): this;
   notFound(render: ErrorPage): this;
   errorPage(status: number, render: ErrorPage): this;
@@ -167,3 +189,5 @@ export function logger(options?: {
   write?: (entry: { method: string; route: string | null }) => void | Promise<void>;
 }): Handler;
 export function cors(options?: { origins?: "*" | string[]; allowedHeaders?: string[] }): Handler;
+/** Create an isolated group of routes and middleware to mount with app.use(path, router). */
+export function Router(): Router;

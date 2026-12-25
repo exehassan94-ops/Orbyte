@@ -42,6 +42,19 @@ By default the server listens on the loopback interface.
 Starting with v0.2.1, you can also use `await app.listen(process.env.PORT || 8080)`.
 Port strings must contain only decimal digits and represent a value from 0 to 65535.
 
+## Routers
+
+```js
+import { createServer, Router } from "orbyte-server";
+
+const app = createServer();
+const api = Router();
+api.get("/users", (_, res) => res.json({ users: [] }));
+app.use("/api", api);
+```
+
+See the [routing guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#modular-routers).
+
 ## Project architecture
 
 [![Orbyte project architecture diagram](docs/images/orbyte-server-diagram.png)](docs/images/orbyte-server-diagram.png)

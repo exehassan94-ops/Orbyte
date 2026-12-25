@@ -34,6 +34,11 @@ new middleware, routes and error handlers. A pending handler that calls
 Pass the signal to cancellable I/O. Already running work must cooperate
 and completed side effects cannot be undone.
 
+## Router middleware
+
+`router.use(fn)` middleware runs after global `app.use` middleware and before the
+route handlers of routes declared after it. See [modular routers](routing.md#modular-routers).
+
 ## Built-ins
 
 - `logger({ write })` calls a sync or async writer with `{ method, route }`.
