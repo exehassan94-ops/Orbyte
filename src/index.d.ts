@@ -33,14 +33,18 @@ export interface ServerOptions {
   port?: number | string;
   env?: boolean | Record<string, string | undefined>;
   maxConnections?: number;
+  maxConnectionsPerIp?: number;
   maxRequestsPerConnection?: number;
   idleTimeoutMs?: number;
   requestTimeoutMs?: number;
+  headerTimeoutMs?: number;
+  bodyTimeoutMs?: number;
   handlerTimeoutMs?: number;
   writeTimeoutMs?: number;
   shutdownTimeoutMs?: number;
   limits?: RequestLimits;
   tls?: TlsOptions;
+  logConnections?: boolean;
   logger?: {
     info(message: string, ...details: unknown[]): void;
     error(message: string, ...details: unknown[]): void;
@@ -52,7 +56,8 @@ export interface RequestStream extends Readable {
   [Symbol.asyncIterator](): NodeJS.AsyncIterator<Buffer>;
 }
 
-type ParamName<Segment extends string> = Segment extends `:${infer Name}` ? Name : never;
+type ParamName<Segment extends string> = Segment extends "*" ? "*" :
+  Segment extends `*${infer Name}` ? Name : Segment extends `:${infer Name}` ? Name : never;
 type ParamNames<Path extends string> = Path extends `${infer Part}/${infer Rest}`
   ? ParamName<Part> | ParamNames<Rest> : ParamName<Path>;
 
@@ -142,7 +147,7 @@ export interface Router {
   /** Run middleware before routes declared after this call. */
   use(handler: Handler, ...rest: Handler[]): this;
   /** Nest another router under a prefix. */
-  use(path: string, router: Router): this;
+  use(path: string, target: Router | StaticHandler): this;
   use(router: Router): this;
 }
 
@@ -160,7 +165,7 @@ export interface Application {
   options: Route;
   use(handler: Handler, ...rest: Handler[]): this;
   /** Mount a Router under a prefix. Routes are registered immediately. */
-  use(path: string, router: Router): this;
+  use(path: string, target: Router | StaticHandler): this;
   use(router: Router): this;
   onError(handler: ErrorHandler, ...rest: ErrorHandler[]): this;
   notFound(render: ErrorPage): this;

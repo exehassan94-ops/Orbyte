@@ -7,8 +7,10 @@ export async function listenTcp({
   host = "127.0.0.1",
   port = 8080,
   maxConnections = 100,
+  maxConnectionsPerIp = 0,
   shutdownTimeoutMs = 5000,
   logger = console,
+  logConnections = false,
   allowHalfOpen = false,
   tls,
   report,
@@ -31,17 +33,23 @@ export async function listenTcp({
     throw new RangeError("Invalid shutdown timeout");
   }
 
+  if (!Number.isSafeInteger(maxConnectionsPerIp) || maxConnectionsPerIp < 0) {
+    throw new RangeError("Invalid per-IP connection limit");
+  }
+  const counts = new Map();
   const sockets = new Set();
   function handleConnection(socket) {
-    const peer = `${socket.remoteAddress}:${socket.remotePort}`;
+    if (socket.destroyed) return;
+    const peer = logConnections ? socket.remoteAddress + ":" + socket.remotePort : undefined;
     socket.on("error", () => {
-      log(logger, "error", "[Orbyte] Client error", peer, "SOCKET_ERROR");
+      if (peer) log(logger, "error", "[Orbyte] Client error", peer, "SOCKET_ERROR");
+      else log(logger, "error", "[Orbyte] Client error", "SOCKET_ERROR");
       socket.destroy();
     });
-    socket.once("close", () => {
-      log(logger, "info", "[Orbyte] Disconnected", peer);
-    });
-    log(logger, "info", "[Orbyte] Connected", peer);
+    if (peer) {
+      socket.once("close", () => log(logger, "info", "[Orbyte] Disconnected", peer));
+      log(logger, "info", "[Orbyte] Connected", peer);
+    }
     try {
       Promise.resolve(onConnection(socket)).catch((error) => socket.destroy(error));
     } catch (error) {
@@ -53,9 +61,21 @@ export async function listenTcp({
     : await createTlsServer(tls, allowHalfOpen, handleConnection);
   // Count the underlying TCP connection even before a TLS handshake completes.
   server.prependListener("connection", (socket) => {
+    // Capture the TCP peer before close, never an application-supplied header.
+    const ip = socket.remoteAddress;
+    if (maxConnectionsPerIp) {
+      const count = counts.get(ip) ?? 0;
+      if (count >= maxConnectionsPerIp) return socket.destroy();
+      counts.set(ip, count + 1);
+    }
     sockets.add(socket);
     socket.once("close", hadError => {
       sockets.delete(socket);
+      if (maxConnectionsPerIp) {
+        const remaining = counts.get(ip) - 1;
+        if (remaining) counts.set(ip, remaining);
+        else counts.delete(ip);
+      }
       report?.({ type: "disconnected", active: sockets.size, hadError });
     });
     report?.({ type: "connected", active: sockets.size });

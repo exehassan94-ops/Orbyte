@@ -39,7 +39,7 @@ test("throwing and rejecting transport loggers cannot interrupt requests or shut
     info(event) { calls.push(event); throw new Error("Unavailable log sink"); },
     async error(event, error) { calls.push(event, error); throw new Error("Unavailable log sink"); },
   };
-  const send = await start(t, { logger }, (app) => {
+  const send = await start(t, { logger, logConnections: true }, (app) => {
     app.get("/error", () => { throw new Error("Handler failed"); });
     app.get("/", (_, res) => res.text("ok"));
   });

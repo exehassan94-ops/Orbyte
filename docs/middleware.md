@@ -37,7 +37,8 @@ and completed side effects cannot be undone.
 ## Router middleware
 
 `router.use(fn)` middleware runs after global `app.use` middleware and before the
-route handlers of routes declared after it. See [modular routers](routing.md#modular-routers).
+route handlers of routes declared after it. Put authorization before routes
+and child mounts. Global `app.use(fn)` also covers previously declared routes. See [modular routers](routing.md#modular-routers).
 
 ## Built-ins
 

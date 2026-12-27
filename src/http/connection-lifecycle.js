@@ -9,7 +9,7 @@ const transitions = {
   writing: ["idle", "headers"],
 };
 
-export function createLifecycle({ idleTimeoutMs, requestTimeoutMs, report }) {
+export function createLifecycle({ idleTimeoutMs, requestTimeoutMs, headerTimeoutMs, bodyTimeoutMs, report }) {
   const idleSockets = new Set();
   let draining = false;
   return {
@@ -20,6 +20,7 @@ export function createLifecycle({ idleTimeoutMs, requestTimeoutMs, report }) {
     track(socket) {
       let state = "connected";
       let timer;
+      let requestTimer;
 
       function transition(next) {
         if (state === "closed" || state === next) return;
@@ -29,10 +30,12 @@ export function createLifecycle({ idleTimeoutMs, requestTimeoutMs, report }) {
             throw new Error("Invalid HTTP connection transition " + state + " to " + next);
           }
         }
-        // Header and body reads share one absolute request deadline.
+        // Each read phase has its own timer under the overall request cap.
+        clearTimeout(timer);
+        timer = undefined;
         if (next !== "body") {
-          clearTimeout(timer);
-          timer = undefined;
+          clearTimeout(requestTimer);
+          requestTimer = undefined;
         }
         if (state === "idle") idleSockets.delete(socket);
         state = next;
@@ -40,8 +43,11 @@ export function createLifecycle({ idleTimeoutMs, requestTimeoutMs, report }) {
           if (draining) return socket.destroy();
           idleSockets.add(socket);
           if (idleTimeoutMs) timer = setTimeout(expire, idleTimeoutMs);
-        } else if (next === "headers" && requestTimeoutMs) {
-          timer = setTimeout(expire, requestTimeoutMs);
+        } else if (next === "headers") {
+          if (requestTimeoutMs) requestTimer = setTimeout(expire, requestTimeoutMs);
+          if (headerTimeoutMs) timer = setTimeout(expire, headerTimeoutMs);
+        } else if (next === "body" && bodyTimeoutMs) {
+          timer = setTimeout(expire, bodyTimeoutMs);
         }
       }
 

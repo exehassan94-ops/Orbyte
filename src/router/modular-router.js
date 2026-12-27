@@ -1,3 +1,4 @@
+import { mountedStatic } from "../static/static-server.js";
 import { METHODS, PATH } from "./router.js";
 import { validateMiddleware } from "../middleware/middleware-engine.js";
 
@@ -40,7 +41,7 @@ export function Router() {
   const router = {
     use(...args) {
       assertOpen();
-      const child = typeof args[0] === "string" ? args[1] : args[0];
+      const child = mountTarget(args);
       if (internals.has(child)) {
         if (args.length > (typeof args[0] === "string" ? 2 : 1)) {
           throw new TypeError("Expected a single router to mount");
@@ -73,6 +74,12 @@ export function Router() {
 
   internals.set(router, { compile });
   return Object.freeze(router);
+}
+
+export function mountTarget(args) {
+  if (typeof args[0] !== "string") return args[0];
+  const serve = mountedStatic(args[1]);
+  return serve ? Router().get("/*", serve) : args[1];
 }
 
 export function isRouter(value) {

@@ -74,7 +74,8 @@ Numeric environment settings accept unsigned decimal integers.
 The HTTP listener waits 15 seconds for the first byte or another request
 on a persistent connection (`idleTimeoutMs`). Idle connections close quietly.
 Once parsing starts, `requestTimeoutMs` allows 30 seconds for the complete
-message, including the body. Fragments do not extend the deadline. Expiry
+message, including the body. Optional `headerTimeoutMs` and `bodyTimeoutMs`
+add separate phase limits within that cap. Fragments do not extend the deadline. Expiry
 sends 408 and closes. Zero disables the corresponding timer. These timers
 exclude handler execution and response writes. Shutdown drops idle sockets,
 lets active responses finish and enforces `shutdownTimeoutMs` (5000 by default).
@@ -408,7 +409,7 @@ the transport hands over a usable socket. A peer reset can close any state.
 | connected | Enter idle, or close if shutdown has started. |
 | idle | Await first bytes or keep-alive reuse. Idle expiry and shutdown close quietly. |
 | headers | First byte starts the absolute request timer. A complete request goes to processing. An incomplete body enters body. |
-| body | Keep the same deadline across fragments and interim 100 responses. A complete body enters processing. |
+| body | Start the optional body timer and keep the total deadline across fragments and interim 100 responses. A complete body enters processing. |
 | processing | Retire the read timer. Run one handler with its own deadline and disconnect signal. |
 | writing | Retire read timers even on parse errors. Each write has its own deadline. Failure closes the socket. Success permits the next buffered request, idle or closing. |
 | closing | Stop dispatch and clear read timers. Flush any final reply if possible. Shutdown bounds the wait. |

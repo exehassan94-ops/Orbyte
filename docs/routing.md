@@ -51,6 +51,21 @@ app.use("/api/users", users);
 
 Run `node examples/router/server.js` to try it.
 
+**Middleware order matters for authorization.** Global `app.use(fn)` runs for
+all requests even when added after routes. A router captures its middleware
+when you declare each route or mount a child. Earlier entries stay unchanged.
+Register guards first, including before mounting static files.
+
+## Wildcards (next release)
+
+`app.get("/files/*path", (req, res) => res.text(req.params.path))` captures
+the remaining path, including slashes. For `/files/` the value is empty.
+`/files` does not match. Use `/*` for an unnamed fallback and read
+`req.params["*"]`. A segment starting with `*` is reserved for a terminal
+wildcard. Exact and single-segment parameter routes take precedence over
+wildcards for the same method. More specific wildcard prefixes win.
+Use [static mounts](static-files.md#prefix-mounts-next-release) for files.
+
 ## Matching rules
 
 1. Register a path starting with `/`. Keep query strings out of the pattern.

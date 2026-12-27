@@ -1,7 +1,7 @@
 # API reference
 
-Orbyte v0.3.1 exports [`createStaticHandler`](static-files.md),
- `createServer` and three [middleware
+Orbyte v0.4.0 exports [`createStaticHandler`](static-files.md),
+`createServer`, [`Router`](routing.md#modular-routers) and three [middleware
 factories](middleware.md) named `json`, `logger` and `cors`. Other files in
 `src/` are internal. See the [quick start](getting-started.md) for a complete app.
 
@@ -146,7 +146,7 @@ response preparation throws before writing, so an uncaught error can yield 500.
 
 ## Streaming responses
 
-Available in the development checkout after v0.3.1. Use `res.stream` to
+Available since v0.4.0. Use `res.stream` to
 produce a response incrementally. This works independently of the
 `streamBodies` request option. Set the media type explicitly.
 

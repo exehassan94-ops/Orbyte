@@ -1,3 +1,5 @@
+import { listen, message } from "../conformance/wire.js";
+import { buffer } from "node:stream/consumers";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { open } from "node:fs/promises";
@@ -79,4 +81,20 @@ test("disconnects during partial headers and uploads release all tracked sockets
   for (let i = 0; i < 100 && server.activeConnections; i++) await delay(10);
   assert.equal(server.activeConnections, 0);
   assert.equal(calls, 0);
+});
+
+test("phase deadlines apply independently to headers and both upload modes", async t => {
+  for (const streamBodies of [false, true]) {
+    const phases = [];
+    const { exchange } = await listen(t, app => {
+      app.post("/", async (req, res) => {
+        if (req.stream) await buffer(req.stream);
+        res.text("done");
+      });
+    }, { streamBodies, requestTimeoutMs: 0, headerTimeoutMs: 100, bodyTimeoutMs: 150,
+      onEvent(event) { if (event.type === "timeout") phases.push(event.phase); } });
+    assert.match(await exchange("POST / HTTP/1.1\r\nHost: "), /^HTTP\/1.1 408 /);
+    assert.match(await exchange(message("POST /", "Content-Length: 3\r\n", "a")), /^HTTP\/1.1 408 /);
+    assert.deepEqual(phases, ["headers", "body"]);
+  }
 });

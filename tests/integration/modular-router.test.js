@@ -119,3 +119,17 @@ test("conflicts and invalid mounts fail at registration; app routes still work",
   assert.equal((await request(server, "GET", "/ok")).text, "fine");
   assert.equal((await request(server, "GET", "/api/users")).text, "app");
 });
+
+test("late global middleware covers earlier routes but a router guard only covers later entries", async t => {
+  const app = await start(t);
+  const api = Router().get("/public", (_, res) => res.text("public"));
+  api.use((_, res) => res.status(403).empty());
+  api.get("/private", (_, res) => res.text("private"));
+  app.use("/api", api);
+  app.use((_, res, next) => { res.setHeader("X-Global", "yes"); return next(); });
+  const server = await app.listen();
+  const early = await request(server, "GET", "/api/public");
+  assert.equal(early.status, 200);
+  assert.equal(early.headers.get("X-Global"), "yes");
+  assert.equal((await request(server, "GET", "/api/private")).status, 403);
+});

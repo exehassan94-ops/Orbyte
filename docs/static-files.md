@@ -32,6 +32,16 @@ Known routes keep their usual method handling. Other GET and HEAD requests
 go to the static handler, including its own empty 404 response. To dedicate
 the listener to assets, follow the [standalone example](../examples/static-files/server.js).
 
+## Prefix mounts (next release)
+
+To serve files under `/assets/`, replace the middleware block above with
+`app.use("/assets", serve)`. On a router use `router.use("/assets", serve)`
+after any access guards. This registers a GET wildcard with automatic HEAD
+and OPTIONS handling. The trailing slash in `/assets/` selects the index.
+The bare `/assets` path remains available for a separate route. Paths are
+validated relative to the trusted root. The cache predicate still receives
+the full request path.
+
 ## File policy
 
 At startup Orbyte scans the public tree and records identities and SHA-256 hashes.
@@ -62,7 +72,7 @@ assets by atomic replacement and call `refresh()` after the update.
 
 ## Caching and downloads
 
-In the development checkout, the optional synchronous
+The optional synchronous
 `immutable(path, sha256Hex)` predicate receives the request path and the
 inventory's lowercase SHA-256 digest. Returning `true` sets
 `Cache-Control: public, max-age=31536000, immutable` on 200, 206 and 304

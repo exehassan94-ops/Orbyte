@@ -1,3 +1,4 @@
+import { Router } from "orbyte-server";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
@@ -298,4 +299,22 @@ test("single byte ranges stream exact slices and respect validators", async t =>
     assert.deepEqual((await request("/asset", "GET", fields)).body, data);
   }
   assert.equal((await request("/asset", "GET", range + "If-None-Match: " + tag + "\r\n")).status, 304);
+});
+
+test("prefix mounts isolate files, preserve raw validation and support nested routers", async t => {
+  const serve = await createStaticHandler(example);
+  const { exchange } = await listen(t, app => {
+    app.use("/assets/", serve);
+    app.use("/org/:id", Router().use("/files", serve));
+    app.get("/assets/health", (_, res) => res.text("ok"));
+  });
+  assert.match(await exchange(message("GET /assets/")), /^HTTP\/1.1 200 /);
+  assert.match(await exchange(message("GET /assets/health")), /\r\n\r\nok$/);
+  assert.match(await exchange(message("HEAD /assets/orbit.svg")), /^HTTP\/1.1 200 .*\r\n\r\n$/s);
+  assert.match(await exchange(message("GET /org/7/files/orbit.svg", "Range: bytes=0-1\r\n")), /^HTTP\/1.1 206 /);
+  assert.match(await exchange(message("POST /assets/a")), /^HTTP\/1.1 405 /);
+  for (const path of ["/orbit.svg", "/assets2/orbit.svg", "/assets/%2e%2e/orbit.svg",
+    "/assets/%2Forbit.svg", "/assets/%252e%252e/orbit.svg", "/assets//orbit.svg"]) {
+    assert.match(await exchange(message("GET " + path)), /^HTTP\/1.1 404 /, path);
+  }
 });

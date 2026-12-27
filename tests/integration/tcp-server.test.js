@@ -86,7 +86,7 @@ test("a handler failure closes only the affected connection", async (t) => {
     },
   });
   assert.equal((await buffer(await connect(t, server))).length, 0);
-  assert.equal(errors[0][0], "[Orbyte] Client error");
+  assert.deepEqual(errors[0], ["[Orbyte] Client error", "SOCKET_ERROR"]);
   assert.doesNotMatch(JSON.stringify(errors), /handler failed/);
   assert.equal((await buffer(await connect(t, server))).toString(), "healthy");
 });
@@ -113,4 +113,43 @@ test("the example client verifies a UTF-8 echo from the example server", async (
     process.execPath, ["client.js", host, port, "Orbyte 🌍"], { cwd, windowsHide: true }
   );
   assert.equal(stdout.trim(), "Verified 11 bytes: Orbyte 🌍");
+});
+
+test("per-IP limits reject only excess sockets and release slots on close", async t => {
+  const released = Promise.withResolvers();
+  let accepted = 0;
+  const server = await start(t, {
+    maxConnectionsPerIp: 1,
+    report(event) { if (event.type === "disconnected") released.resolve(); },
+    onConnection(socket) { accepted++; socket.pipe(socket); },
+  });
+  const first = await connect(t, server);
+  first.write("ready");
+  await once(first, "data");
+  const extra = await connect(t, server);
+  assert.equal((await buffer(extra)).length, 0);
+  assert.equal(accepted, 1);
+  assert.equal(server.activeConnections, 1);
+  first.destroy();
+  await released.promise;
+  const next = await connect(t, server);
+  next.end("ok");
+  assert.equal((await buffer(next)).toString(), "ok");
+});
+
+test("peer addresses and connection logs require opt-in", async t => {
+  for (const enabled of [false, true]) {
+    const messages = [];
+    const server = await start(t, {
+      ...(enabled ? { logConnections: true } : {}),
+      logger: { info: (...args) => messages.push(args), error: assert.fail },
+    });
+    const client = await connect(t, server);
+    const peer = "127.0.0.1:" + client.localPort;
+    client.end("ok");
+    await buffer(client);
+    await server.close();
+    assert.deepEqual(messages.slice(1), enabled
+      ? [["[Orbyte] Connected", peer], ["[Orbyte] Disconnected", peer]] : []);
+  }
 });

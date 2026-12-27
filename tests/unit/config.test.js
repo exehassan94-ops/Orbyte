@@ -6,7 +6,7 @@ import { createServer } from "orbyte-server";
 test("typos and invalid option containers cannot silently select defaults", async () => {
   for (const options of [false, [], 1, { host: null }, { host: " localhost" },
     { maxConnection: 2 }, { limits: { maxBodyByte: 0 } }, { limits: new Map() },
-    { logger: { info() {} } }, { onRequest() {} }, { streamBodies: "false" }]) {
+    { logger: { info() {} } }, { onRequest() {} }, { logConnections: "false" }, { streamBodies: "false" }]) {
     assert.throws(() => createServer(options), TypeError);
   }
   assert.throws(() => createServer({ env: { ORBYTE_PORT: 80 } }), RangeError);
@@ -16,7 +16,7 @@ test("typos and invalid option containers cannot silently select defaults", asyn
 });
 
 test("every timeout rejects fractional and overflowing values but permits zero", () => {
-  for (const key of ["idleTimeoutMs", "requestTimeoutMs", "writeTimeoutMs", "shutdownTimeoutMs", "handlerTimeoutMs"]) {
+  for (const key of ["idleTimeoutMs", "headerTimeoutMs", "bodyTimeoutMs", "requestTimeoutMs", "writeTimeoutMs", "shutdownTimeoutMs", "handlerTimeoutMs"]) {
     for (const value of [-1, 1.5, 2 ** 31, Infinity, NaN, "5"]) {
       assert.throws(() => resolveConfig({ [key]: value }), RangeError);
     }
@@ -58,7 +58,7 @@ test("invalid limits fail before opening a socket", () => {
   for (const options of [
     { env: { ORBYTE_PORT: "80abc" } }, { port: 65536 }, { maxConnections: 0 },
     { limits: { maxBodyBytes: -1 } }, { idleTimeoutMs: -1 }, { requestTimeoutMs: 2 ** 31 },
-    { maxRequestsPerConnection: -1 }, { writeTimeoutMs: 2 ** 31 },
+    { maxConnectionsPerIp: -1 }, { maxRequestsPerConnection: -1 }, { writeTimeoutMs: 2 ** 31 },
   ]) assert.throws(() => resolveConfig(options), RangeError);
 });
 

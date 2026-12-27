@@ -161,3 +161,24 @@ test("rejects invalid registrations without reserving a route", () => {
   assert.throws(() => router.register("GET", "/", null), TypeError);
   assert.equal(router.match("GET", "/"), null);
 });
+
+test("terminal wildcards respect method, specificity, decoding and slash boundaries", () => {
+  const router = new Router();
+  const noop = () => {};
+  router.register("GET", "/*", noop);
+  router.register("GET", "/files/*path", noop);
+  router.register("GET", "/files/:id", noop);
+  router.register("POST", "/files/*rest", noop);
+  assert.equal(router.match("GET", "/files/a").params.id, "a");
+  assert.equal(router.match("GET", "/files/").params.path, "");
+  assert.equal(router.match("GET", "/files").params["*"], "files");
+  assert.equal(router.match("HEAD", "/files/a/b"), null);
+  assert.equal(router.resolve("HEAD", "/files/a/%252F").params.path, "a/%2F");
+  assert.equal(router.resolve("POST", "/files/x/y").params.rest, "x/y");
+  assert.equal(router.resolve("OPTIONS", "/files/x/y").headers.Allow, "GET, POST, HEAD, OPTIONS");
+  assert.equal(router.resolve("GET", "/files/%FF").status, 400);
+  assert.throws(() => router.register("GET", "/files/*other", noop), /Duplicate/);
+  for (const path of ["/a/*/b", "/:id/*id", "/**"]) {
+    assert.throws(() => router.register("GET", path, noop), TypeError);
+  }
+});

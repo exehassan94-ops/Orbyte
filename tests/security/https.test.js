@@ -43,6 +43,20 @@ test("HTTPS over the Orbyte HTTP engine", { timeout: 20000 }, async (t) => {
   await assert.rejects(createServer({ tls: { ...tls, keyFile: certFile } }).listen(), /Invalid TLS/);
   await assert.rejects(createServer({ tls: { ...tls, handshakeTimeoutMs: 0 } }).listen(), /timeout/);
 
+  await t.test("a pending TLS handshake occupies a per-IP slot", async t => {
+    const limited = await createServer({ tls, logger, port: 0, shutdownTimeoutMs: 100, maxConnectionsPerIp: 1 }).listen();
+    t.after(() => limited.close());
+    const address = { host: "127.0.0.1", port: limited.address.port };
+    const held = createConnection(address);
+    t.after(() => held.destroy());
+    await once(held, "connect");
+    const extra = createConnection(address);
+    t.after(() => extra.destroy());
+    assert.equal((await buffer(extra)).length, 0);
+    assert.equal(limited.activeConnections, 1);
+    held.destroy();
+  });
+
   let calls = 0;
   const app = createServer({
     port: 0, logger, shutdownTimeoutMs: 50,

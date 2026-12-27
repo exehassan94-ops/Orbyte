@@ -18,12 +18,17 @@ function finalError(status) {
   return { status, close: true, wire: empty({ status, close: true }) };
 }
 
-export function handlerFailure(logger, error) {
+export function logHandlerFailure(logger, error) {
   const timeout = error instanceof HandlerTimeout;
   const code = timeout ? "HANDLER_TIMEOUT" : "HANDLER_FAILED";
   const message = timeout ? "[Orbyte] Handler timed out" : "[Orbyte] Request handler failed";
   // Custom diagnostic sinks retain the original error for private debugging.
-  if (logger === console) log(logger, "error", message, code);
+  if (logger === console && process.env.NODE_ENV !== "development") log(logger, "error", message, code);
   else log(logger, "error", message, error, code);
+  return timeout;
+}
+
+export function handlerFailure(logger, error) {
+  const timeout = logHandlerFailure(logger, error);
   return finalError(timeout ? 503 : 500);
 }

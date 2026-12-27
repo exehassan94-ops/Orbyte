@@ -39,6 +39,10 @@ const serve = await createStaticHandler("./public", {
 });
 await serve.refresh();
 app.use(serve);
+app.use("/assets", serve);
+Router().use("/files", serve);
+app.get("/files/*path", (req, res) => res.text(req.params.path.toUpperCase()));
+app.get("/*", (req, res) => res.text(req.params["*"].toUpperCase()));
 app.notFound((_, res) => res.empty());
 app.onError((error, req, res, next) => {
   if (error instanceof Error) return res.text("Request failed");

@@ -2,6 +2,13 @@ import { openAsset, createAssetCheck, createPathResolver, StaticPathError } from
 import { mimeType } from "./mime-types.js";
 import { bindSnapshot } from "./file-stream.js";
 
+// Only handlers created here may be mounted with a path prefix.
+const mounted = new WeakMap();
+
+export function mountedStatic(handler) {
+  return mounted.get(handler);
+}
+
 function validatorDate(dates) {
   if (dates?.length !== 1) return null;
   const date = new Date(dates[0]);
@@ -119,14 +126,18 @@ export async function createStaticHandler(root, {
   const base = await resolvePath("/");
   let matchesAsset = await createAssetCheck(base.path, maxFileBytes);
 
-  async function serveStatic(request, reply) {
+  function serveStatic(request, reply) {
+    return servePath(request, reply, request.path);
+  }
+
+  async function servePath(request, reply, assetPath) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return reply.empty({ status: 405, headers: { Allow: "GET, HEAD" } });
     }
 
     try {
       // Resolve the index through the same checks as an explicit file request.
-      const path = request.path.endsWith("/") ? request.path + "index.html" : request.path;
+      const path = assetPath.endsWith("/") ? assetPath + "index.html" : assetPath;
       const entry = await resolvePath(path);
       if (entry.kind !== "file") return reply.empty({ status: 404 });
       await sendAsset(entry.path, matchesAsset, request, reply, policy);
@@ -146,5 +157,11 @@ export async function createStaticHandler(root, {
   serveStatic.refresh = async () => {
     matchesAsset = await createAssetCheck(base.path, maxFileBytes);
   };
+  mounted.set(serveStatic, (request, reply) => {
+    // Keep encoded segments intact for the path validator, even under nested routers.
+    const prefixSegments = request.route.split("/").length - 1;
+    const suffix = request.path.split("/").slice(prefixSegments).join("/");
+    return servePath(request, reply, "/" + suffix);
+  });
   return serveStatic;
 }

@@ -14,12 +14,12 @@ import { write } from "../transport/write.js";
 export async function listenHttp(options = {}) {
   const { onRequest, ...settings } = options;
   const {
-    limits, logger = console, idleTimeoutMs, requestTimeoutMs, onEvent,
+    limits, logger = console, idleTimeoutMs, requestTimeoutMs, headerTimeoutMs, bodyTimeoutMs, onEvent,
     handlerTimeoutMs, writeTimeoutMs, maxRequestsPerConnection, streamBodies, ...transport
   } = resolveConfig(settings);
   if (typeof onRequest !== "function") throw new TypeError("A request handler is required");
   const report = createReporter(onEvent);
-  const lifecycle = createLifecycle({ idleTimeoutMs, requestTimeoutMs, report });
+  const lifecycle = createLifecycle({ idleTimeoutMs, requestTimeoutMs, headerTimeoutMs, bodyTimeoutMs, report });
   const pending = new Set();
   const server = await listenTcp({
     ...transport,

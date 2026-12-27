@@ -36,9 +36,12 @@ loggers must provide both `info` and `error` functions.
 | `host` | `ORBYTE_HOST` | `127.0.0.1` |
 | `port` | `ORBYTE_PORT` | 8080 |
 | `maxConnections` | `ORBYTE_MAX_CONNECTIONS` | 100 |
+| `maxConnectionsPerIp` | `ORBYTE_MAX_CONNECTIONS_PER_IP` | 0 |
 | `maxRequestsPerConnection` | `ORBYTE_MAX_REQUESTS_PER_CONNECTION` | 0 |
 | `idleTimeoutMs` | `ORBYTE_IDLE_TIMEOUT_MS` | 15000 |
 | `requestTimeoutMs` | `ORBYTE_REQUEST_TIMEOUT_MS` | 30000 |
+| `headerTimeoutMs` | `ORBYTE_HEADER_TIMEOUT_MS` | 0 |
+| `bodyTimeoutMs` | `ORBYTE_BODY_TIMEOUT_MS` | 0 |
 | `handlerTimeoutMs` | `ORBYTE_HANDLER_TIMEOUT_MS` | 30000 |
 | `writeTimeoutMs` | `ORBYTE_WRITE_TIMEOUT_MS` | 30000 |
 | `shutdownTimeoutMs` | `ORBYTE_SHUTDOWN_TIMEOUT_MS` | 5000 |
@@ -51,13 +54,21 @@ Ports accept integers or decimal digit strings from 0 to 65535, so you can
 use `await app.listen(process.env.PORT || 3000)`. Signs, whitespace and
 fractions are rejected. Other numeric options still require integers when
 passed directly and unsigned decimal strings in the environment.
-Connection and field limits start at one. Line and header limits
+The global connection and field limits start at one. `maxConnectionsPerIp`
+limits simultaneous TCP sockets per peer, including pending TLS handshakes.
+Zero disables this cap. Excess sockets close before dispatch. Behind a proxy
+clients share its address. Forwarded headers do not change the count. Line and header limits
 include CRLF and start at two bytes. A zero body limit allows only empty
 bodies. Orbyte checks declared lengths before middleware and enforces
 the decoded limit incrementally for chunked requests.
 
 The idle timer covers waiting for a new request. The request timer covers
-the entire incoming message from its first byte. Each response write gets
+the entire incoming message from its first byte. Optional `headerTimeoutMs`
+and `bodyTimeoutMs` limit the request line plus headers and the subsequent
+upload separately. Fragments never restart a timer. The earliest deadline
+wins. For 5 seconds of headers and 60 seconds of upload time, set
+`{ headerTimeoutMs: 5000, bodyTimeoutMs: 60000, requestTimeoutMs: 65000 }`.
+Streaming handlers also need a suitable handler deadline. Each response write gets
 a separate deadline. Zero disables each of these timers or the per-connection
 request cap. Shutdown closes idle clients immediately and allows active
 clients up to the shutdown timeout. Zero gives them no grace period.
@@ -112,6 +123,9 @@ slow synchronous callback from delaying the event loop.
 
 ## Other options
 
+- `logConnections: true` enables connect and disconnect logs with peer
+  addresses and includes the peer in socket errors. It defaults to false.
+  Listener startup, errors and structured events remain independent.
 - `logger` defaults to `console`. Supply an object with `info` and `error`
   functions for transport events. Orbyte ignores exceptions and rejected
   promises from these functions. Use a nonblocking sink and monitor it

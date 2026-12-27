@@ -1,4 +1,4 @@
-import { compilePath, parameters, specificity } from "./params.js";
+import { REST, compilePath, parameters, specificity } from "./params.js";
 
 export const METHODS = Object.freeze(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 
@@ -29,13 +29,15 @@ export class Router {
     const key = canonical(path);
     const { parts, names } = compilePath(key);
     if (names.length) {
-      const patterns = this.#patterns.get(parts.length) ?? [];
+      // Fixed-length matches run first. Bucket zero holds trailing wildcards.
+      const bucket = parts.at(-1) === REST ? 0 : parts.length;
+      const patterns = this.#patterns.get(bucket) ?? [];
       let pattern = patterns.find((item) => parts.every((part, i) => part === item.parts[i]));
       if (!pattern) {
         pattern = { parts, methods: new Map() };
         patterns.push(pattern);
         patterns.sort(specificity);
-        this.#patterns.set(parts.length, patterns);
+        this.#patterns.set(bucket, patterns);
       }
       if (pattern.methods.has(method)) throw new Error("Duplicate route: " + method + " " + path);
       pattern.methods.set(method, { path, handler, names });
@@ -61,15 +63,22 @@ export class Router {
     if (methods) yield { methods };
     if (!this.#patterns.size) return;
     const parts = path.split("/");
-    for (const pattern of this.#patterns.get(parts.length) ?? []) {
-      const values = [];
-      const matches = pattern.parts.every((part, i) => {
-        if (part !== null) return part === parts[i];
-        if (!parts[i]) return false;
-        values.push(parts[i]);
-        return true;
-      });
-      if (matches) yield { methods: pattern.methods, values };
+    for (const bucket of [parts.length, 0]) {
+      for (const pattern of this.#patterns.get(bucket) ?? []) {
+        if (pattern.parts.length > parts.length) continue;
+        const values = [];
+        const matches = pattern.parts.every((part, i) => {
+          if (part === REST) {
+            values.push(parts.slice(i).join("/"));
+            return true;
+          }
+          if (part !== null) return part === parts[i];
+          if (!parts[i]) return false;
+          values.push(parts[i]);
+          return true;
+        });
+        if (matches) yield { methods: pattern.methods, values };
+      }
     }
   }
 

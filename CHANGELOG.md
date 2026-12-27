@@ -1,5 +1,15 @@
 # Orbyte release notes
 
+## Unreleased
+
+- Add optional header and body deadlines under the overall request timeout.
+- Limit simultaneous TCP connections per peer with `maxConnectionsPerIp`.
+- Add terminal wildcards and static directory mounts on applications and routers.
+  Route segments starting with `*` now indicate wildcards.
+- Require `logConnections: true` for peer address logging.
+- Log failures reaching custom 500 pages and show exception stacks in the
+  development console. Preserve CORS and Vary fields for custom error replies.
+
 ## 0.4.0
 
 - Add a public `Router()` export for modular routes, router-level middleware and nested routers, mounted with `app.use(prefix, router)`. See [routing](docs/routing.md#modular-routers).

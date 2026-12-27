@@ -7,12 +7,16 @@ const serverKeys = new Set([
   "limits",
   "tls",
   "logger",
+  "logConnections",
   "streamBodies",
   "onEvent",
   "maxConnections",
+  "maxConnectionsPerIp",
   "maxRequestsPerConnection",
   "idleTimeoutMs",
   "requestTimeoutMs",
+  "headerTimeoutMs",
+  "bodyTimeoutMs",
   "handlerTimeoutMs",
   "writeTimeoutMs",
   "shutdownTimeoutMs",
@@ -60,6 +64,9 @@ export function resolveConfig(options = {}) {
   ) {
     throw new TypeError("streamBodies must be a boolean");
   }
+  if (config.logConnections !== undefined && typeof config.logConnections !== "boolean") {
+    throw new TypeError("logConnections must be a boolean");
+  }
   const source = env === true ? process.env : env === false ? {} : env;
   if (!source || typeof source !== "object" || Array.isArray(source)) {
     throw new TypeError("Expected env to be a boolean or environment object");
@@ -95,6 +102,7 @@ export function resolveConfig(options = {}) {
     ...config,
     host,
     port: integer(port, source.ORBYTE_PORT, 8080, 0, 65535),
+    maxConnectionsPerIp: integer(config.maxConnectionsPerIp, source.ORBYTE_MAX_CONNECTIONS_PER_IP, 0, 0),
     maxConnections: integer(
       config.maxConnections,
       source.ORBYTE_MAX_CONNECTIONS,
@@ -121,6 +129,8 @@ export function resolveConfig(options = {}) {
       0,
       timerMax,
     ),
+    headerTimeoutMs: integer(config.headerTimeoutMs, source.ORBYTE_HEADER_TIMEOUT_MS, 0, 0, timerMax),
+    bodyTimeoutMs: integer(config.bodyTimeoutMs, source.ORBYTE_BODY_TIMEOUT_MS, 0, 0, timerMax),
     requestTimeoutMs: integer(
       config.requestTimeoutMs,
       source.ORBYTE_REQUEST_TIMEOUT_MS,

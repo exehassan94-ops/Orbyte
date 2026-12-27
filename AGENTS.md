@@ -20,6 +20,7 @@ Read the complete `README.md` before performing any development task. Also read 
 - Follow the UI design requirements specified in docs/specification.md.
 - Never use purple, violet, blue, gradients, or radiant/glowing visual effects in the UI.
 - Update documentation as functionality evolves.
+- Update README.md and CHANGELOG.md with each user-facing feature or behavior change. Keep unpublished changes under Unreleased. Move them into the released feature summary only after verifying npm publication.
 - Explain important technical and architectural decisions.
 - Wait for user approval before proceeding to the next major development phase.
 - Never publish to npm without explicit user approval.

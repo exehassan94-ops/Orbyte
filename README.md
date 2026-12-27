@@ -14,6 +14,20 @@ connections, parses requests and writes responses using Node.js `net` and
 
 [Live website](https://orbyte-server.onrender.com/) · [npm](https://www.npmjs.com/package/orbyte-server) · [Developer guides](https://github.com/exehassan94-ops/Orbyte/tree/main/docs) · [Release notes](https://github.com/exehassan94-ops/Orbyte/blob/main/CHANGELOG.md)
 
+## Released in the npm package
+
+The quick start and examples below work with **v0.4.0**. For changes available
+only in the repository, see [Unreleased](#unreleased).
+
+| Feature | What you can do |
+| --- | --- |
+| HTTP and TLS | Serve HTTP/1.1 over TCP or TLS 1.3 with keep-alive, pipelining and chunked transfers. |
+| Routing | Mount nested `Router()` instances, match named parameters and handle HEAD and OPTIONS automatically. |
+| Middleware | Combine global, router and route handlers with JSON parsing, CORS, request logging and custom error pages. |
+| Streaming | Read uploads with `streamBodies: true`, send downloads with `res.stream()` and cancel work with `req.signal`. |
+| Static files | Serve byte ranges, revalidate cached files, opt into immutable caching and refresh the file inventory. |
+| Server controls | Set connection and request limits, monitor events with `onEvent` and shut down gracefully with `app.close()`. |
+
 ## Quick start
 
 Use Node.js 22 or newer with ES modules. Install the latest published preview
@@ -53,6 +67,8 @@ api.get("/users", (_, res) => res.json({ users: [] }));
 app.use("/api", api);
 ```
 
+Register authentication with `router.use(auth)` **before** declaring protected routes
+or mounting child routers. Global `app.use(auth)` also covers earlier routes.
 See the [routing guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#modular-routers).
 
 ## Project architecture
@@ -61,11 +77,13 @@ See the [routing guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs
 
 [Open the full-size diagram](https://raw.githubusercontent.com/exehassan94-ops/Orbyte/main/docs/images/orbyte-server-diagram.png) · [Read the architecture guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/architecture.md)
 
-## Static files
+## Streaming responses
 
-For generated downloads, the development checkout also supports
+Since v0.4.0, Orbyte supports generated downloads through
 [`res.stream()`](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#streaming-responses)
-with Node Readables and async generators. This API is unreleased.
+with Node Readables and async generators.
+
+## Static files
 
 Import `createStaticHandler` from `orbyte-server`. Static GET and HEAD requests
 honor `If-Match` and `If-Unmodified-Since` before cache and range checks.
@@ -77,6 +95,31 @@ for serving a trusted directory and refreshing it without restarting.
 Starting with v0.1.1, the package includes declarations for all public
 exports. Use ES modules and install `@types/node` for your Node.js version.
 See the [typed handler example](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#typescript).
+
+## Unreleased
+
+These changes are available in the [development checkout](#local-development).
+They are **not included in the v0.4.0 npm package**.
+
+- **Wildcard routes** match the rest of a path. `/files/*path` captures
+  `a/b` from `/files/a/b` in `req.params.path`. Use `/*` for a fallback.
+  Exact and single-segment parameter routes take priority for the same method.
+  [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards-next-release)
+- **Static mounts** let you serve a trusted directory under a URL prefix with
+  `app.use("/assets", serve)` or `router.use("/assets", serve)`, where
+  `serve` comes from `await createStaticHandler(root)`. The index is at `/assets/`.
+- **Read deadlines** let you set `headerTimeoutMs` and `bodyTimeoutMs`
+  independently. Both default to zero (disabled). The overall
+  `requestTimeoutMs` still defaults to 30 seconds. The earliest deadline wins.
+- **Per-IP limits** cap simultaneous connections with `maxConnectionsPerIp`,
+  including TLS handshakes. Zero disables the cap. Clients behind the same
+  reverse proxy share its IP limit.
+- **Connection logging** now requires `logConnections: true` to record
+  connects, disconnects and peer addresses. Request logging remains separate.
+- **Error diagnostics** include server-side stack traces when
+  `NODE_ENV=development`. Failures reaching a custom 500 page are logged.
+  Custom error replies retain `Vary` and CORS headers. Error handlers can
+  override inherited CORS values.
 
 ## Developer guides
 

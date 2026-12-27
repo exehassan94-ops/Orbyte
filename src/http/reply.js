@@ -15,6 +15,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
   let response;
   let selectedStatus;
   const fields = new Map();
+  const inherited = new Set();
   let state = "open";
 
   function requireOpen() {
@@ -46,7 +47,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
       const existing = Object.keys(merged).find((field) => field.toLowerCase() === key);
       if (!existing) merged[name] = value;
       else if (key === "vary") merged[existing] += ", " + value;
-      else throw new Error("Duplicate response header: " + name);
+      else if (!inherited.has(key)) throw new Error("Duplicate response header: " + name);
     }
     return merged;
   }
@@ -75,7 +76,10 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
   const reply = {
     [beginErrorResponse]() {
       requireOpen();
-      fields.clear();
+      for (const key of fields.keys()) {
+        if (key === "vary" || key.startsWith("access-control-")) inherited.add(key);
+        else fields.delete(key);
+      }
       selectedStatus = 500;
     },
     get prepared() { return response !== undefined; },
@@ -95,6 +99,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
       }
       const key = name.toLowerCase();
       if (key === "vary" && fields.has(key)) value = fields.get(key)[1] + ", " + value;
+      inherited.delete(key);
       fields.set(key, [name, value]);
       return reply;
     },

@@ -22,7 +22,9 @@ visit `/failure` for a JSON 500. Keep stack traces and secrets out of replies.
 ## Which handler runs?
 
 Default console diagnostics use HANDLER_FAILED or HANDLER_TIMEOUT without
-the exception text. To debug, supply a private logger. Its `error` method
+the exception text. With `NODE_ENV=development`, the console also receives
+the exception and its stack, including failures reaching a custom 500 page.
+Keep development logs private. Alternatively, supply a private logger. Its `error` method
 receives the message, original exception and code for handler failures.
 Redact sensitive values before logging. The client receives an empty final
 error response. An application exception cannot select a parser status
@@ -51,5 +53,6 @@ Catch startup failures around `await app.listen()`. A bind error or invalid
 TLS configuration occurs before requests can reach middleware.
 
 When a handler throws before preparing a reply, error handling starts with
-status 500 and fresh headers. Set any required CORS or security headers
-again in the error handler.
+status 500. Custom error handlers and 500 pages retain `Vary` and
+`Access-Control-*` fields. Explicit error headers override inherited CORS
+values. Other fields must be set again.
