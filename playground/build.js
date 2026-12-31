@@ -66,6 +66,22 @@ const robot = await bundle("missing", "js", missing.outputFiles[0].contents);
 for (const file of copiedAssets) {
   const source = await readFile(new URL("public/" + file, root));
   await emit(file, source);
+  if (file === "assets/brand/orbyte-favicon.png") {
+    // A single ICO directory entry can embed the original PNG losslessly.
+    const width = source.readUInt32BE(16);
+    const height = source.readUInt32BE(20);
+    if (width !== 96 || height !== 96) throw new Error("Expected a 96px favicon");
+    const header = Buffer.alloc(22);
+    header.writeUInt16LE(1, 2); // Icon
+    header.writeUInt16LE(1, 4); // One image
+    header[6] = width;
+    header[7] = height;
+    header.writeUInt16LE(1, 10); // Color planes
+    header.writeUInt16LE(32, 12);
+    header.writeUInt32LE(source.length, 14);
+    header.writeUInt32LE(header.length, 18);
+    await emit("favicon.ico", Buffer.concat([header, source]));
+  }
 }
 
 const notices = [];

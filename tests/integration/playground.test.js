@@ -84,6 +84,13 @@ async function checkSearchPages(base) {
   const bytes = Buffer.from(await favicon.arrayBuffer());
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [96, 96]);
   assert.ok(bytes.length < 20_000, "Keep the favicon under 20 KB");
+  const iconFile = await get("/favicon.ico");
+  assert.equal(iconFile.headers.get("content-type"), "image/x-icon");
+  const ico = Buffer.from(await iconFile.arrayBuffer());
+  assert.deepEqual([...ico.subarray(0, 8)], [0, 0, 1, 0, 1, 0, 96, 96]);
+  assert.equal(ico.readUInt32LE(14), bytes.length);
+  assert.equal(ico.readUInt32LE(18), 22);
+  assert.deepEqual(ico.subarray(22), bytes);
   const robots = await get("/robots.txt");
   assert.match(robots.headers.get("content-type"), /^text\/plain/);
   assert.equal(await robots.text(), "User-agent: *\nAllow: /\n\nSitemap: " + origin + "/sitemap.xml\n");

@@ -202,6 +202,7 @@ stay out of the Orbyte engine and its npm archive.
 
 The build publishes a 96 × 96 PNG favicon under 20 KB and a full-resolution
 indexed PNG sharing banner under 500 KB from `public/assets/brand/`.
+The build also wraps that PNG in `/favicon.ico` for clients that request the default icon.
 Navigation uses the compact [vector mark](public/assets/brand/mark.svg).
 The original PNG logo stays out of the build. The
 [server illustration](public/assets/server.svg) uses the same geometry.

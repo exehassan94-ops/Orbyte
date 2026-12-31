@@ -11,7 +11,7 @@ export const copiedAssets = [
 
 // A previous build or a stray file in dist must never become a public URL.
 const published = new Set([
-  ...copiedAssets, "notices.txt", "robots.txt", "sitemap.xml",
+  ...copiedAssets, "favicon.ico", "notices.txt", "robots.txt", "sitemap.xml",
 ].map(file => "/" + file));
 export const redirects = new Map();
 for (const { path } of pages) {
