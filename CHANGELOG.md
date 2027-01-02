@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add an internal dependency-free Cookie parser with a frozen null-prototype
+  result, first-valid duplicate policy and conservative percent decoding.
+  Public request and response cookie helpers are not implemented yet.
+
 - Classify static inventory entries with lstat so regular Windows cloud files are
   served while actual symbolic links and junctions remain excluded.
 

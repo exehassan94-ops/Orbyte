@@ -105,6 +105,9 @@ They are **not included in the v0.4.0 npm package**.
   `a/b` from `/files/a/b` in `req.params.path`. Use `/*` for a fallback.
   Exact and single-segment parameter routes take priority for the same method.
   [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards-next-release)
+- **Cookie parser groundwork** adds an internal parser with documented decoding
+  and duplicate-name rules. Public cookie helpers are not implemented yet.
+  [Development status](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
 - **Static inventory** now uses file metadata to distinguish regular Windows cloud
   files from symbolic links and junctions, which remain excluded.
 - **Static mounts** let you serve a trusted directory under a URL prefix with
