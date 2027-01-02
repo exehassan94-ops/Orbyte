@@ -253,3 +253,35 @@ Checks cover lazy access, stable snapshots, unchanged header APIs, read-only
 collections, missing and malformed cookies, 16 overlapping requests, sequential
 keep-alive reuse, pipelining, streaming uploads and header-limit rejection.
 A fixed seed drives 128 malformed Cookie fields through a local TCP pipeline.
+
+## Phase 6 security and protocol review
+
+The review covered the implementation at `3ebd23b`, from HTTP field parsing
+through request snapshots, validation, serialization, response preparation
+and error recovery. No runtime change was needed for the cases reviewed.
+
+- The parser advances through semicolon-delimited pairs before decoding.
+  The first valid occurrence wins. Prototype-like names remain ordinary keys
+  on a frozen null-prototype object. Applications should use the same duplicate
+  policy wherever they make decisions about a request.
+- Validation rejects controls and unsafe attributes before enqueueing a field.
+  Writes and deletions enforce the same prefix constraints. The HTTP writer
+  keeps fields separate, including expiration dates containing commas.
+- Lazy snapshots and pending fields belong to individual requests and replies.
+  Tests cover overlapping requests, connection reuse, late writes, streaming
+  and error recovery. Uncaught validation errors produced empty 500 responses
+  under the default error policy. Captured diagnostics omitted the test value.
+- Header limits apply before cookie parsing. A dense field with 2,001 pairs
+  fit the configured 16,384-byte header block. One extra byte or a 101st
+  field triggered 431 before dispatch. The field limit counts headers, not
+  cookie pairs. Raising the byte limit increases potential per-request work.
+
+Run `node --test tests/security/cookies.test.js` to repeat the boundary and
+diagnostic checks, all 80 casing variants of the two supported prefixes,
+and 128 seeded round trips over four local TCP pipelines. Run `npm test`
+for the full suite, including the parser and serializer fuzz cases.
+
+These bounded checks do not measure peak heap usage or establish browser
+interoperability. Applications must bound outgoing cookie counts and sizes,
+validate manually supplied Set-Cookie fields and keep sensitive values out
+of their own errors and logs.
