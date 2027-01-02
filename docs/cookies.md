@@ -1,11 +1,11 @@
-# Cookie parser development status
+# Native cookies development status
 
-Phase 1 adds an internal, dependency-free parser in
-`src/http/cookies/parser.js`. It is not a package export and is not yet
-connected to requests. `req.cookies`, `req.getCookie`, `res.cookie` and
-`res.clearCookie` are not implemented. Serialization remains Phase 2.
+Phases 1 and 2 add an internal, dependency-free parser and serializer in
+`src/http/cookies/`. They are not package exports and are not yet connected
+to request or response helpers. `req.cookies`, `req.getCookie`, `res.cookie`
+and `res.clearCookie` are not implemented. Request integration is Phase 3.
 
-## Internal contract
+## Internal parsing contract
 
 `parseCookies(fields)` accepts an array of Cookie field strings in arrival
 order, or undefined for absent fields. Other types throw TypeError without
@@ -64,3 +64,82 @@ controls, percent decoding, prototype keys and unexpected types. A fixed seed
 drives 2,000 malformed strings plus 2,000 valid encoded-value round trips.
 These bounded checks are regression evidence, not a comprehensive security
 assessment. No external services or third-party parser implementations are used.
+
+## Internal serialization contract
+
+`serializeCookie(name, value, options?)` in `src/http/cookies/serializer.js`
+returns one ASCII Set-Cookie field value without a header name or CRLF.
+`validator.js` validates and normalizes a private copy before serialization.
+Neither function changes application response state, performs I/O or logs data.
+
+Names must be nonempty ASCII HTTP tokens; they are not encoded. Values must
+be primitive strings. Values use encodeURIComponent, so Unicode becomes UTF-8
+percent escapes and separators cannot inject attributes. Literal percent signs
+are encoded too: `%0D` becomes `%250D`. C0, DEL and C1 controls and unpaired
+UTF-16 surrogates are rejected, rather than encoded. There is no implicit
+JSON/string conversion or customizable encoding callback.
+
+Options must be a plain object with Object.prototype or a null prototype.
+Only own data properties are accepted; getters/setters, unknown keys and
+symbol keys are rejected. Non-enumerable supported data properties are read.
+Undefined option values select the default. Null is not a default. User-defined
+Proxy traps can execute arbitrary application code; this is not a sandbox for
+untrusted JavaScript objects.
+
+| Option | Accepted value and output |
+| --- | --- |
+| `path` | Absolute ASCII path; defaults to `/`. Controls, semicolons and trailing spaces are rejected. Interior ASCII spaces are preserved. Encode non-ASCII path components before supplying them. |
+| `domain` | ASCII DNS labels, 1–63 characters each and at most 253 characters total after removing one leading dot. Letters, digits and interior hyphens are accepted. Lowercased on output; trailing dots, empty labels, ports and Unicode are rejected. Supply international names as ASCII punycode. Omitted by default. |
+| `maxAge` | Nonnegative safe integer milliseconds. Output is `Math.floor(maxAge / 1000)` seconds. Zero and durations below 1,000 ms produce `Max-Age=0`. Negative, fractional, infinite, NaN and unsafe integers are rejected. Omitted by default. |
+| `expires` | Valid Date with UTC year 1601–9999. Output uses UTC with seconds precision. Overridden Date methods are not called. Strings and numeric timestamps are rejected. Omitted by default. |
+| `httpOnly`, `secure` | Booleans; true emits the flag, false or undefined omits it. |
+| `sameSite` | Lowercase `strict`, `lax` or `none`, emitted as Strict, Lax or None. None requires `secure: true`. Omitted by default. |
+
+If both maxAge and expires are supplied, both are validated and emitted;
+Max-Age takes precedence in supporting browsers. The serializer does not
+silently clamp a valid lifetime. Browser persistence policies may shorten it.
+No automatic Expires value is computed from maxAge, so serialization does not
+depend on the current clock.
+
+Names beginning with __Secure- require Secure. Names beginning with __Host-
+require Secure, Path=/ and no Domain. The checks also cover mixed-case prefix
+variants while preserving the original name spelling. The default Path=/ meets
+the Host path requirement. Cookie names otherwise remain case-sensitive.
+
+Output order is name/value, Max-Age, Domain, Path, Expires, HttpOnly, Secure,
+SameSite, omitting absent attributes. Input options and Dates are not modified.
+Existing header APIs accept the returned string or an array of strings and
+the HTTP serializer writes separate Set-Cookie lines, including when Expires
+contains a comma. Cookie values must never be comma-joined.
+
+Validation failures use TypeError for invalid types, syntax or security
+combinations and RangeError for invalid maxAge or Date ranges. Diagnostic
+messages do not interpolate cookie names, values or option keys. Uncaught
+serialization failures follow existing application error handling; they do
+not become HTTP parser errors. The tests verify a generic 500 and a healthy
+subsequent local request.
+
+## Serialization limits and standards
+
+The initial serializer deliberately omits Partitioned, Priority, signing and
+encryption. It does not establish domain ownership, check the public suffix
+list or verify the request used HTTPS. Secure cookies require an appropriate
+secure deployment; setting the flag alone does not establish transport security.
+For local HTTP development, do not require a Secure-prefixed cookie. HttpOnly,
+Secure and SameSite are individual controls, not complete authentication or
+CSRF protection. Cookie removal is deferred to Phase 5.
+
+Domain validation is syntactic. Browser scope rules, size/count limits and
+retention policies still apply. No new response size cap is imposed here;
+applications must bound supplied values. Serializing a cookie does not prove
+that a browser will store or return it.
+
+The protocol references are [RFC 6265](https://www.rfc-editor.org/rfc/rfc6265)
+and its successor [RFC 10025](https://www.rfc-editor.org/rfc/rfc10025.html).
+This implementation uses a conservative subset and does not claim complete
+standards compliance or uniform browser behavior.
+
+Run `node --test tests/protocol/cookie-serializer.test.js` for serializer
+checks, including local raw TCP responses, attribute injection, prefix rules,
+type coercion, boundary values, 3,000 deterministic malformed option sets and
+1,000 candidate Unicode round trips (surrogate code points are skipped).
