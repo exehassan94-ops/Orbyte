@@ -79,9 +79,11 @@ export async function createAssetCheck(base, maxFileBytes) {
   const files = new Map();
   async function scan(directory, depth) {
     for await (const entry of await opendir(directory)) {
-      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+      if (entry.name.startsWith(".")) continue;
       const path = join(directory, entry.name);
       const info = await lstat(path, { bigint: true });
+      // Directory entries can label Windows cloud files as links; lstat distinguishes them.
+      if (info.isSymbolicLink()) continue;
       if (info.isDirectory() && depth < 64) {
         await scan(path, depth + 1);
       } else if (info.isFile() && info.nlink === 1n && info.size <= maxFileBytes) {

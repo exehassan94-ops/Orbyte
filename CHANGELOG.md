@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Classify static inventory entries with lstat so regular Windows cloud files are
+  served while actual symbolic links and junctions remain excluded.
+
 - Add optional header and body deadlines under the overall request timeout.
 - Limit simultaneous TCP connections per peer with `maxConnectionsPerIp`.
 - Add terminal wildcards and static directory mounts on applications and routers.
