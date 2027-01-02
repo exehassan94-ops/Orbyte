@@ -1,9 +1,8 @@
-# Native cookies (unreleased)
+# Native cookies
 
-The development checkout supports `req.cookies`, `req.getCookie(name)`,
+Orbyte v0.5.0 supports `req.cookies`, `req.getCookie(name)`,
 `res.cookie(name, value, options?)` and `res.clearCookie(name, options?)`.
-These APIs and their TypeScript declarations, including the shared
-`CookieOptions` type, are absent from v0.4.0.
+The package includes TypeScript declarations and the shared `CookieOptions` type.
 
 ## Try the cookie lifecycle
 
@@ -13,9 +12,9 @@ demonstrates presence only. Never grant access based on this check. A real
 application must authenticate the user, issue an unpredictable credential,
 verify its validity on each request and revoke it on logout.
 
-Save this as `cookies.mjs` next to `package.json` in the development checkout.
-Run `node cookies.mjs`. The package import resolves to this checkout. The
-server listens on loopback. Stop it with Ctrl+C.
+Install `orbyte-server@0.5.0` in your project. Save this as `cookies.mjs`
+next to `package.json` and run `node cookies.mjs`. The server listens on
+loopback. Stop it with Ctrl+C.
 
 ```js
 import { createServer } from "orbyte-server";
@@ -97,7 +96,7 @@ The shorter examples below are independent route snippets. Register them on
 an existing `app` before listening. The later logout snippet replaces the
 demo logout route.
 
-## Request cookies (unreleased)
+## Request cookies
 
 Cookie parsing is built into the request API. No middleware is required.
 
@@ -193,7 +192,7 @@ drives 2,000 malformed strings plus 2,000 valid encoded-value round trips.
 These bounded checks are regression evidence, not a comprehensive security
 assessment. No external services or third-party parser implementations are used.
 
-## Response cookies (unreleased)
+## Response cookies
 
 Call `res.cookie(name, value, options?)` before preparing a reply. Each call
 validates and queues one cookie, returns the same response and leaves the
@@ -231,7 +230,7 @@ for application values and never concatenate raw input into a header.
 Run `node --test tests/integration/response-cookies.test.js` to check raw
 TCP replies, lifecycle restrictions, malformed inputs and request isolation.
 
-## Clearing cookies (unreleased)
+## Clearing cookies
 
 Call `res.clearCookie(name, options?)` before preparing the response. It
 returns `res` and queues an empty value with `Max-Age=0` and

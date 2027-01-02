@@ -56,7 +56,7 @@ all requests even when added after routes. A router captures its middleware
 when you declare each route or mount a child. Earlier entries stay unchanged.
 Register guards first, including before mounting static files.
 
-## Wildcards (next release)
+## Wildcards
 
 `app.get("/files/*path", (req, res) => res.text(req.params.path))` captures
 the remaining path, including slashes. For `/files/` the value is empty.
@@ -64,7 +64,7 @@ the remaining path, including slashes. For `/files/` the value is empty.
 `req.params["*"]`. A segment starting with `*` is reserved for a terminal
 wildcard. Exact and single-segment parameter routes take precedence over
 wildcards for the same method. More specific wildcard prefixes win.
-Use [static mounts](static-files.md#prefix-mounts-next-release) for files.
+Use [static mounts](static-files.md#prefix-mounts) for files.
 
 ## Matching rules
 

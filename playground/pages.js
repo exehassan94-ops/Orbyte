@@ -17,6 +17,11 @@ export const project = {
 
 // Editorial details stay tied to the version they describe.
 const releaseDetails = new Map([
+  ["0.5.0", {
+    title: "Native cookies and wildcard routes",
+    summary: "adds native cookies, wildcard routes and static directory mounts.",
+    description: "Read, set and clear cookies with built-in helpers. Match terminal wildcards, mount static directories and configure read deadlines and per-IP connection limits.",
+  }],
   ["0.4.0", {
     title: "Modular routers",
     summary: "adds a public Router() for modular routes and nested mounting.",
