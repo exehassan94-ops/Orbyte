@@ -1,17 +1,109 @@
-# Native cookies development status
+# Native cookies (unreleased)
 
 The development checkout supports `req.cookies`, `req.getCookie(name)`,
 `res.cookie(name, value, options?)` and `res.clearCookie(name, options?)`.
 These APIs and their TypeScript declarations, including the shared
 `CookieOptions` type, are absent from v0.4.0.
 
+## Try the cookie lifecycle
+
+**This example illustrates cookie transport only.** It accepts any nonempty
+session value, including one chosen by the client. The `authenticated` field
+demonstrates presence only. Never grant access based on this check. A real
+application must authenticate the user, issue an unpredictable credential,
+verify its validity on each request and revoke it on logout.
+
+Save this as `cookies.mjs` next to `package.json` in the development checkout.
+Run `node cookies.mjs`. The package import resolves to this checkout. The
+server listens on loopback. Stop it with Ctrl+C.
+
+```js
+import { createServer } from "orbyte-server";
+
+const app = createServer();
+
+app.post("/login", (req, res) => {
+  res.cookie("session", "example-value", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 3600000,
+  });
+
+  return res.status(200).json({ message: "Cookie created" });
+});
+
+app.get("/session", (req, res) => {
+  const session = req.getCookie("session");
+  return res.json({ authenticated: Boolean(session) });
+});
+
+app.post("/logout", (req, res) => {
+  res.clearCookie("session", { path: "/", secure: true });
+  return res.json({ message: "Cookie cleared" });
+});
+
+await app.listen(3000);
+```
+
+### Local HTTP
+
+In a second terminal, inspect the responses with curl (use `curl.exe` in
+Windows PowerShell). The third request supplies the sample value explicitly.
+This works without asking a browser to store a Secure cookie over HTTP.
+
+```sh
+curl -i http://127.0.0.1:3000/session
+curl -i -X POST http://127.0.0.1:3000/login
+curl -i -H "Cookie: session=example-value" http://127.0.0.1:3000/session
+curl -i -X POST http://127.0.0.1:3000/logout
+```
+
+The two reads return `{"authenticated":false}` and `{"authenticated":true}`.
+Login sends the first field below and logout sends the second. One hour is
+3,600,000 milliseconds in the API and 3,600 seconds on the wire.
+
+```http
+Set-Cookie: session=example-value; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Strict
+Set-Cookie: session=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure
+```
+
+Each curl invocation is independent. Sending the same manual header again
+after logout still gives `true` here. To test automatic storage and removal,
+use local HTTPS. For a disposable plain HTTP browser demo only, omit
+`secure: true` from both calls, use an unprefixed name and keep
+`sameSite: "strict"`. Never use real credentials in this demo.
+
+### Production HTTPS
+
+Serve the entire session over [HTTPS](https.md), including login and logout.
+Use a trusted certificate at Orbyte or a trusted TLS terminator. Protect the
+connection to the application and prevent direct public HTTP access.
+Orbyte writes the requested attributes regardless of the incoming transport.
+
+- `httpOnly: true` prevents reads through `document.cookie`. Scripts can still
+  initiate requests carrying the cookie.
+- `secure: true` restricts transmission to secure connections in normal
+  deployments. It does not encrypt the cookie value or enable TLS.
+- `sameSite` controls cross-site delivery. Choose a policy compatible with
+  your sign-in flow and enforce CSRF protection on state-changing requests.
+
+No single flag provides complete application security. Keep credentials out
+of logs and response bodies. Prefer a host-only cookie unless subdomains
+must share it. See the [OWASP session management guide](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+The shorter examples below are independent route snippets. Register them on
+an existing `app` before listening. The later logout snippet replaces the
+demo logout route.
+
 ## Request cookies (unreleased)
 
-Cookie parsing is built into the request API; no middleware is required.
+Cookie parsing is built into the request API. No middleware is required.
 
 ```js
 app.get("/preferences", (req, res) => {
-  const theme = req.getCookie("theme");
+  const theme = req.cookies.theme;
   res.json({ theme: theme === "dark" ? "dark" : "light" });
 });
 ```
@@ -41,9 +133,9 @@ uploads before body completion. Middleware and route handlers share the
 snapshot. Malformed cookie pairs are handled by the parser policy below;
 HTTP header syntax and size failures still reject before handler dispatch.
 
-## Internal parsing contract
+### How Orbyte parses Cookie fields
 
-`parseCookies(fields)` accepts an array of Cookie field strings in arrival
+The internal `parseCookies(fields)` helper accepts an array of Cookie field strings in arrival
 order, or undefined for absent fields. Other types throw TypeError without
 coercion. Empty input returns an empty frozen null-prototype object. Each
 call creates its own collection. Input arrays and strings are unchanged.
@@ -74,11 +166,11 @@ C0, DEL or C1 controls, the original encoded value is retained. For example,
 Encoded Unicode and delimiters are returned as data. Consumers must still
 validate values for their destination; decoding is not sanitization.
 
-The null prototype makes __proto__, constructor and prototype ordinary own
+The null prototype makes `__proto__`, `constructor` and `prototype` ordinary own
 keys. Freezing prevents collection mutation. Values remain untrusted strings.
 Errors contain fixed diagnostic text without cookie contents.
 
-## Limits and compatibility
+### Limits and compatibility
 
 The HTTP parser already enforces maxHeaderBytes (16,384 by default) and
 maxFields (100 by default) before application dispatch. The cookie parser
@@ -91,7 +183,7 @@ global cache, no implicit input conversion and no additional fixed header
 limit. Direct internal callers are responsible for supplying bounded input.
 Requests that never access cookies or getCookie do not parse Cookie fields.
 
-## Verification
+### Parser verification
 
 Run `node --test tests/protocol/cookie-parser.test.js` and `npm test`.
 Tests cover multiple and repeated fields, every split of a real HTTP request,
@@ -122,7 +214,7 @@ Set-Cookie: theme=dark; Path=/
 Set-Cookie: language=en; Max-Age=604800; Path=/; SameSite=Lax
 ```
 
-The [attribute rules](#internal-serialization-contract) below apply to every
+The [attribute rules](#cookie-options-and-serialization) below apply to every
 call. If validation throws, previously queued cookies remain intact. Entering
 Orbyte's error middleware resets the queue. Error handlers may set fresh
 cookies. Calls during or after response preparation throw, including after
@@ -133,6 +225,8 @@ first. Helper cookies follow in call order, including same-name cookies at
 different paths. Repeated `setHeader` calls replace only the manual value.
 Supplying Set-Cookie through both manual mechanisms still throws. Arrays
 in response options are copied when merging. No values are comma-joined.
+Manual fields bypass the cookie helper's attribute checks. Use the helpers
+for application values and never concatenate raw input into a header.
 
 Run `node --test tests/integration/response-cookies.test.js` to check raw
 TCP replies, lifecycle restrictions, malformed inputs and request isolation.
@@ -168,9 +262,22 @@ for creation. Supply `secure: true` for `__Secure-`, `__Host-` or
 an omitted domain. Each successful call appends a separate Set-Cookie
 field in helper call order, even for repeated removals.
 
-## Internal serialization contract
+## Cookie options and serialization
 
-`serializeCookie(name, value, options?)` in `src/http/cookies/serializer.js`
+Pass options as the third argument to `res.cookie()` or the second argument
+to `res.clearCookie()`. In TypeScript, use a type-only import of `CookieOptions`
+from `orbyte-server`. Both methods return `this` for chaining. The type requires
+`secure: true` with `sameSite: "none"`. Names, scope, date validity and numeric
+bounds are checked at runtime.
+
+Pass the original string to `res.cookie()` once. For example, the value
+`a+b=c; d` is sent as `a%2Bb%3Dc%3B%20d`. When the client returns that pair,
+`req.getCookie(name)` yields the original string.
+Pre-encoding the value would escape each percent sign again.
+
+### Serialization details
+
+The internal `serializeCookie(name, value, options?)` helper
 returns one ASCII Set-Cookie field value without a header name or CRLF.
 `validator.js` validates and normalizes a private copy before serialization.
 Neither function changes application response state, performs I/O or logs data.
@@ -204,7 +311,7 @@ silently clamp a valid lifetime. Browser persistence policies may shorten it.
 No automatic Expires value is computed from maxAge, so serialization does not
 depend on the current clock.
 
-Names beginning with __Secure- require Secure. Names beginning with __Host-
+Names beginning with `__Secure-` require Secure. Names beginning with `__Host-`
 require Secure, Path=/ and no Domain. The checks also cover mixed-case prefix
 variants while preserving the original name spelling. The default Path=/ meets
 the Host path requirement. Cookie names otherwise remain case-sensitive.
@@ -217,14 +324,15 @@ contains a comma. Cookie values must never be comma-joined.
 
 Validation failures use TypeError for invalid types, syntax or security
 combinations and RangeError for invalid maxAge or Date ranges. Diagnostic
-messages do not interpolate cookie names, values or option keys. Uncaught
-serialization failures follow existing application error handling; they do
-not become HTTP parser errors. The tests verify a generic 500 and a healthy
-subsequent local request.
+messages do not interpolate cookie names, values or option keys. The default
+[application error handler](error-handling.md) returns a generic 500 for an
+uncaught validation failure before preparation. A caught error leaves
+previously queued cookies in place. Avoid sending a partial update when
+several changes need to succeed together.
 
 ## Serialization limits and standards
 
-The initial serializer deliberately omits Partitioned, Priority, signing and
+The serializer omits Partitioned, Priority, signing and
 encryption. It does not establish domain ownership, check the public suffix
 list or verify the request used HTTPS. Secure cookies require an appropriate
 secure deployment; setting the flag alone does not establish transport security.

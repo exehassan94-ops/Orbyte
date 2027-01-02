@@ -113,7 +113,7 @@ They are **not included in the v0.4.0 npm package**.
   Use `res.clearCookie(name, options)` with the original path and domain to expire
   a cookie. Omit the domain for a host-only cookie. Both methods accept the
   exported `CookieOptions` type.
-  [Cookie guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
+  [Try login, session lookup and logout locally](docs/cookies.md#try-the-cookie-lifecycle).
 - **Static inventory** now uses file metadata to distinguish regular Windows cloud
   files from symbolic links and junctions, which remain excluded.
 - **Static mounts** let you serve a trusted directory under a URL prefix with

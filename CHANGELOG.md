@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Document the [cookie lifecycle](docs/cookies.md#try-the-cookie-lifecycle),
+  local HTTP testing, HTTPS deployment and session security limits.
+
 - Add TypeScript declarations for request and response cookies, including
   the shared `CookieOptions` type and chainable response methods.
 

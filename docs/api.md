@@ -33,6 +33,14 @@ await app.listen(8080);
 the value before using it. The types describe the API without adding
 runtime validation.
 
+### Cookie types (unreleased)
+
+Both `req.cookies[name]` and `req.getCookie(name)` return `string | undefined`.
+The snapshot is read-only. Check for `undefined` to distinguish a missing
+cookie from an empty string. Both response helpers return `this` and accept
+the exported [CookieOptions type](cookies.md#cookie-options-and-serialization).
+See the [complete cookie example](cookies.md#try-the-cookie-lifecycle).
+
 ## Application
 
 `createServer(options = {})` creates an unbound app with its own router and
