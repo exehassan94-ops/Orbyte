@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add TypeScript declarations for request and response cookies, including
+  the shared `CookieOptions` type and chainable response methods.
+
 - Add chainable `res.clearCookie()` to expire a cookie at the supplied scope.
   Deletion overrides lifetime options and enforces cookie security prefixes.
 - Add chainable `res.cookie()` with independent Set-Cookie fields. Preserve

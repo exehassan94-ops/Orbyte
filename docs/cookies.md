@@ -2,7 +2,8 @@
 
 The development checkout supports `req.cookies`, `req.getCookie(name)`,
 `res.cookie(name, value, options?)` and `res.clearCookie(name, options?)`.
-These APIs are absent from v0.4.0. TypeScript declarations remain pending.
+These APIs and their TypeScript declarations, including the shared
+`CookieOptions` type, are absent from v0.4.0.
 
 ## Request cookies (unreleased)
 

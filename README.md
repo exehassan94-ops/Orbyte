@@ -106,11 +106,13 @@ They are **not included in the v0.4.0 npm package**.
   Exact and single-segment parameter routes take priority for the same method.
   [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards-next-release)
 - **Request cookies** expose lazy `req.cookies` and `req.getCookie(name)` access.
-  Each request caches its own frozen collection.
+  Each request caches its own frozen collection. TypeScript lookups return
+  `string | undefined`.
 - **Response cookies** use `res.cookie(name, value, options)`. Chain calls before
   preparing a reply to send separate Set-Cookie fields. Pass maxAge in milliseconds.
   Use `res.clearCookie(name, options)` with the original path and domain to expire
-  a cookie. Omit the domain for a host-only cookie.
+  a cookie. Omit the domain for a host-only cookie. Both methods accept the
+  exported `CookieOptions` type.
   [Cookie guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
 - **Static inventory** now uses file metadata to distinguish regular Windows cloud
   files from symbolic links and junctions, which remain excluded.

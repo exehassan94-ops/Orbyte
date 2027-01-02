@@ -73,6 +73,9 @@ export interface Request<Path extends string = string> {
   rawQuery: string | null;
   query: URLSearchParams;
   params: RouteParams<Path>;
+  /** Frozen on first access. Even Object prototype names are plain cookie keys. */
+  readonly cookies: Readonly<Record<string, string | undefined> & Partial<Record<keyof Object, string>>>;
+  getCookie(name: string): string | undefined;
   route: string | undefined;
   headers: Map<string, string[]>;
   trailers: Map<string, string[]>;
@@ -88,6 +91,20 @@ export interface Request<Path extends string = string> {
   getAll(name: string): string[];
   is(type: string): boolean;
 }
+
+/** Shared by cookie and clearCookie. SameSite=None requires Secure. */
+export type CookieOptions = {
+  httpOnly?: boolean;
+  /** Defaults to "/". */
+  path?: string;
+  domain?: string;
+  /** Nonnegative integer milliseconds, rounded down to whole seconds. */
+  maxAge?: number;
+  expires?: Date;
+} & (
+  | { secure?: boolean; sameSite?: "strict" | "lax" }
+  | { secure: true; sameSite?: "strict" | "lax" | "none" }
+);
 
 export type ResponseHeaders = Record<string, string | string[]>;
 export interface ResponseOptions {
@@ -108,6 +125,10 @@ export interface Response {
   readonly statusCode: number;
   status(code: number): this;
   setHeader(name: string, value: string): this;
+  /** Append a separate Set-Cookie field before preparing the response. */
+  cookie(name: string, value: string, options?: CookieOptions): this;
+  /** Expire the cookie at the supplied scope, overriding maxAge and expires. */
+  clearCookie(name: string, options?: CookieOptions): this;
   send(value?: unknown, options?: ResponseOptions): void;
   text(value: string, options?: ResponseOptions): void;
   html(markup: string, options?: ResponseOptions): void;
