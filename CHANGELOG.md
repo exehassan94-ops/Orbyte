@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+The following changes are staged for v0.5.0. Publication is pending.
+
+## 0.5.0
+
+**Migration notes** — Rename literal route segments starting with `*` or
+replace them with a final wildcard. Set `logConnections: true` if you rely
+on peer address logs.
+
 - Document the [cookie lifecycle](docs/cookies.md#try-the-cookie-lifecycle),
   local HTTP testing, HTTPS deployment and session security limits.
 
