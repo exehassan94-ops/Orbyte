@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-The following changes are staged for v0.5.0. Publication is pending.
+No pending changes.
 
 ## 0.5.0
 

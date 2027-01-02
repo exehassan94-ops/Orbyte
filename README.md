@@ -1,6 +1,6 @@
 # ORBYTE
 
-Current release **v0.4.0**. [Release notes](https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.4.0)
+Current release **v0.5.0**. [Release notes](https://github.com/exehassan94-ops/Orbyte/releases/tag/v0.5.0)
 
 [![npm version](https://img.shields.io/npm/v/orbyte-server?color=B6F500&labelColor=101211)](https://www.npmjs.com/package/orbyte-server)
 [![MIT license](https://img.shields.io/badge/license-MIT-B6F500?labelColor=101211)](https://github.com/exehassan94-ops/Orbyte/blob/main/LICENSE)
@@ -16,13 +16,13 @@ connections, parses requests and writes responses using Node.js `net` and
 
 ## Released in the npm package
 
-The quick start and examples below work with **v0.4.0**. For changes available
-only in the repository, see [Unreleased](#unreleased).
+The quick start and examples below work with **v0.5.0**.
 
 | Feature | What you can do |
 | --- | --- |
 | HTTP and TLS | Serve HTTP/1.1 over TCP or TLS 1.3 with keep-alive, pipelining and chunked transfers. |
-| Routing | Mount nested `Router()` instances, match named parameters and handle HEAD and OPTIONS automatically. |
+| Routing | Mount nested `Router()` instances, match named parameters and terminal wildcards, and handle HEAD and OPTIONS automatically. |
+| Cookies | Read `req.cookies` or `req.getCookie(name)` and chain `res.cookie()` and `res.clearCookie()` to send separate Set-Cookie fields. |
 | Middleware | Combine global, router and route handlers with JSON parsing, CORS, request logging and custom error pages. |
 | Streaming | Read uploads with `streamBodies: true`, send downloads with `res.stream()` and cancel work with `req.signal`. |
 | Static files | Serve byte ranges, revalidate cached files, opt into immutable caching and refresh the file inventory. |
@@ -96,15 +96,12 @@ Starting with v0.1.1, the package includes declarations for all public
 exports. Use ES modules and install `@types/node` for your Node.js version.
 See the [typed handler example](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/api.md#typescript).
 
-## Unreleased
-
-These changes are available in the [development checkout](#local-development).
-They are **not included in the v0.4.0 npm package**.
+## New in v0.5.0
 
 - **Wildcard routes** match the rest of a path. `/files/*path` captures
   `a/b` from `/files/a/b` in `req.params.path`. Use `/*` for a fallback.
   Exact and single-segment parameter routes take priority for the same method.
-  [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards-next-release)
+  [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards)
 - **Request cookies** expose lazy `req.cookies` and `req.getCookie(name)` access.
   Each request caches its own frozen collection. TypeScript lookups return
   `string | undefined`.

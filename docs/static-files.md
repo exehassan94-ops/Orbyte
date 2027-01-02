@@ -32,7 +32,7 @@ Known routes keep their usual method handling. Other GET and HEAD requests
 go to the static handler, including its own empty 404 response. To dedicate
 the listener to assets, follow the [standalone example](../examples/static-files/server.js).
 
-## Prefix mounts (next release)
+## Prefix mounts
 
 To serve files under `/assets/`, replace the middleware block above with
 `app.use("/assets", serve)`. On a router use `router.use("/assets", serve)`
