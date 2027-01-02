@@ -179,3 +179,124 @@ test("concurrent pipelines isolate cookie queues across sockets and keep-alive r
     }
   }));
 });
+
+const expired = "Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+
+test("clearCookie expires the default host-only scope and preserves the selected status", async t => {
+  const { exchange } = await listen(t, app => app.post("/", (req, res) => {
+    res.status(202);
+    assert.equal(res.clearCookie("id"), res);
+    assert.equal(res.prepared, false);
+    assert.equal(req.getCookie("id"), "original");
+    res.json({ ok: true });
+  }));
+  const wire = await exchange(message("POST /", "Cookie: id=original\r\n"));
+  assert.match(wire, /^HTTP\/1.1 202 .*\r\n\r\n\{"ok":true\}$/s);
+  assert.deepEqual(cookies(wire), ["id=; Max-Age=0; Path=/; " + expired]);
+});
+
+test("clearCookie preserves scope and flags while overriding both lifetimes without mutation", async t => {
+  const options = Object.freeze({ domain: ".EXAMPLE.com", path: "/accounts", secure: true,
+    httpOnly: true, sameSite: "strict", maxAge: 604800000, expires: new Date("2030-01-02T03:04:05Z") });
+  const { exchange } = await listen(t, app => app.get("/", (_, res) => {
+    res.clearCookie("id", options).cookie("id", "new", options).redirect("/done");
+  }));
+  const wire = await exchange(message("GET /"));
+  assert.match(wire, /^HTTP\/1.1 302 /);
+  assert.deepEqual(cookies(wire), [
+    "id=; Max-Age=0; Domain=example.com; Path=/accounts; " + expired + "; HttpOnly; Secure; SameSite=Strict",
+    "id=new; Max-Age=604800; Domain=example.com; Path=/accounts; Expires=Wed, 02 Jan 2030 03:04:05 GMT; HttpOnly; Secure; SameSite=Strict",
+  ]);
+  assert.equal(options.expires.toISOString(), "2030-01-02T03:04:05.000Z");
+});
+
+test("repeated and scoped removals stay independent across middleware, streams and keep-alive", async t => {
+  const { exchange } = await listen(t, app => {
+    app.use((req, res, next) => {
+      if (req.path === "/remove") res.clearCookie("id", { path: "/admin" });
+      return next();
+    });
+    app.get("/remove", (_, res) => res.clearCookie("id", { path: "/admin" })
+      .clearCookie("id").clearCookie("other").stream((async function* () { yield "ok"; })(),
+        { length: 2, headers: { "Set-Cookie": ["manual=1"] } }));
+    app.get("/next", (_, res) => res.empty());
+  });
+  const wire = await exchange("GET /remove HTTP/1.1\r\nHost: local\r\n\r\n" + message("GET /next"));
+  assert.match(wire, /^HTTP\/1.1 200 .*\r\n\r\nokHTTP\/1.1 204 /s);
+  const admin = "id=; Max-Age=0; Path=/admin; " + expired;
+  assert.deepEqual(cookies(wire), ["manual=1", admin, admin,
+    "id=; Max-Age=0; Path=/; " + expired, "other=; Max-Age=0; Path=/; " + expired]);
+  assert.deepEqual(cookies(wire.slice(wire.indexOf("HTTP/1.1 204"))), []);
+});
+
+test("clearCookie enforces mixed-case security prefixes and SameSite before queuing", async t => {
+  const { exchange } = await listen(t, app => app.get("/", (_, res) => {
+    for (const name of ["__Host-id", "__hOsT-id", "__Secure-id", "__sEcUrE-id"]) {
+      assert.throws(() => res.clearCookie(name), TypeError);
+      assert.throws(() => res.clearCookie(name, { secure: false }), TypeError);
+    }
+    for (const name of ["__Host-id", "__HOST-id"]) {
+      for (const scope of [{ domain: "example.com" }, { path: "/account" }]) {
+        assert.throws(() => res.clearCookie(name, { secure: true, ...scope }), TypeError);
+      }
+    }
+    assert.throws(() => res.clearCookie("x", { sameSite: "none" }), TypeError);
+    res.clearCookie("__Host-id", { secure: true, sameSite: "none" })
+      .clearCookie("__Secure-id", { secure: true, path: "/app", domain: "example.com" }).empty();
+  }));
+  assert.deepEqual(cookies(await exchange(message("GET /"))), [
+    "__Host-id=; Max-Age=0; Path=/; " + expired + "; Secure; SameSite=None",
+    "__Secure-id=; Max-Age=0; Domain=example.com; Path=/app; " + expired + "; Secure",
+  ]);
+});
+
+test("clearCookie ignores conflicting lifetime data but rejects accessors and scope injection", async t => {
+  let reads = 0;
+  const hostile = { toString() { throw new Error("unexpected coercion"); } };
+  const { exchange } = await listen(t, app => app.get("/", (_, res) => {
+    res.cookie("before", "ok");
+    for (const key of ["expires", "maxAge", "secure", "domain", "path"]) {
+      assert.throws(() => res.clearCookie("id", { get [key]() { reads++; return 1; } }), TypeError);
+    }
+    for (const bad of ["\r\nInjected: yes", "; Secure", "\0", "\x7f", "\x85", "\ud800"]) {
+      assert.throws(() => res.clearCookie("n" + bad), TypeError);
+      assert.throws(() => res.clearCookie("n", { path: "/" + bad }), TypeError);
+      assert.throws(() => res.clearCookie("n", { domain: "example.com" + bad }), TypeError);
+    }
+    for (const invalid of [null, [], { unknown: true }, Object.create({ secure: true })]) {
+      assert.throws(() => res.clearCookie("id", invalid), TypeError);
+    }
+    res.clearCookie("a", { maxAge: Infinity, expires: new Date(NaN) })
+      .clearCookie("b", { maxAge: hostile, expires: hostile }).empty();
+  }));
+  const wire = await exchange(message("GET /"));
+  assert.equal(reads, 0);
+  assert.doesNotMatch(wire, /Injected/);
+  assert.deepEqual(cookies(wire), ["before=ok; Path=/", "a=; Max-Age=0; Path=/; " + expired,
+    "b=; Max-Age=0; Path=/; " + expired]);
+});
+
+test("clearCookie obeys response guards and discards pending removals on error", async t => {
+  let retained;
+  const { exchange } = await listen(t, app => {
+    app.get("/", (_, res) => {
+      res.clearCookie("stale");
+      throw new Error("stop");
+    });
+    app.onError((error, req, res) => {
+      retained = res;
+      res.clearCookie("fresh");
+      const late = () => res.clearCookie("late");
+      const options = new Proxy({}, { ownKeys() {
+        res.json({ toJSON() { assert.throws(late, /no longer open/); return "done"; } });
+        return [];
+      } });
+      assert.throws(() => res.clearCookie("nested", options), /no longer open/);
+      assert.throws(late, /no longer open/);
+    });
+  });
+  const wire = await exchange(message("GET /"));
+  assert.match(wire, /^HTTP\/1.1 500 .*\r\n\r\n"done"$/s);
+  assert.deepEqual(cookies(wire), ["fresh=; Max-Age=0; Path=/; " + expired]);
+  assert.throws(() => retained.clearCookie("late"), /no longer open/);
+});

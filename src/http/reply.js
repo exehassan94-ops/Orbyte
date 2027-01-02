@@ -84,6 +84,16 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
     return { wire, close: settings.close, status: settings.status ?? (format === empty ? 204 : 200) };
   }
 
+  function queueCookie(name, value, options, clear) {
+    requireOpen();
+    const field = serializeCookie(name, value, options, clear);
+    // An options Proxy can run application code during validation.
+    requireOpen();
+    cookies ??= [];
+    cookies.push(field);
+    return reply;
+  }
+
   const reply = {
     [beginErrorResponse]() {
       requireOpen();
@@ -105,13 +115,10 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
       reply.empty({ status, headers: { Location: location } });
     },
     cookie(name, value, options) {
-      requireOpen();
-      const field = serializeCookie(name, value, options);
-      // An options Proxy can run application code during validation.
-      requireOpen();
-      cookies ??= [];
-      cookies.push(field);
-      return reply;
+      return queueCookie(name, value, options, false);
+    },
+    clearCookie(name, options) {
+      return queueCookie(name, "", options, true);
     },
     setHeader(name, value) {
       requireOpen();

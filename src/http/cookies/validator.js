@@ -49,7 +49,7 @@ function expirationValue(value) {
   return date.toUTCString();
 }
 
-export function validateCookie(name, value, options = {}) {
+export function validateCookie(name, value, options = {}, clear = false) {
   if (typeof name !== "string" || !name || INVALID_NAME.test(name)) {
     throw new TypeError("Invalid cookie name");
   }
@@ -63,6 +63,11 @@ export function validateCookie(name, value, options = {}) {
     throw new TypeError("Invalid cookie Unicode value");
   }
   const settings = optionsSnapshot(options);
+  // Override lifetimes on the private snapshot before validating reused options.
+  if (clear) {
+    settings.maxAge = 0;
+    settings.expires = new Date(0);
+  }
   for (const key of ["httpOnly", "secure"]) {
     if (settings[key] !== undefined && typeof settings[key] !== "boolean") {
       throw new TypeError("Expected boolean cookie security attributes");

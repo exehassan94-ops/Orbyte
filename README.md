@@ -109,6 +109,8 @@ They are **not included in the v0.4.0 npm package**.
   Each request caches its own frozen collection.
 - **Response cookies** use `res.cookie(name, value, options)`. Chain calls before
   preparing a reply to send separate Set-Cookie fields. Pass maxAge in milliseconds.
+  Use `res.clearCookie(name, options)` with the original path and domain to expire
+  a cookie. Omit the domain for a host-only cookie.
   [Cookie guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
 - **Static inventory** now uses file metadata to distinguish regular Windows cloud
   files from symbolic links and junctions, which remain excluded.

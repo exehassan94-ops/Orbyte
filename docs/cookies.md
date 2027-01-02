@@ -1,8 +1,8 @@
 # Native cookies development status
 
-The development checkout supports `req.cookies`, `req.getCookie(name)` and
-`res.cookie(name, value, options?)`. These APIs are absent from v0.4.0.
-Cookie removal and TypeScript declarations remain pending.
+The development checkout supports `req.cookies`, `req.getCookie(name)`,
+`res.cookie(name, value, options?)` and `res.clearCookie(name, options?)`.
+These APIs are absent from v0.4.0. TypeScript declarations remain pending.
 
 ## Request cookies (unreleased)
 
@@ -136,6 +136,37 @@ in response options are copied when merging. No values are comma-joined.
 Run `node --test tests/integration/response-cookies.test.js` to check raw
 TCP replies, lifecycle restrictions, malformed inputs and request isolation.
 
+## Clearing cookies (unreleased)
+
+Call `res.clearCookie(name, options?)` before preparing the response. It
+returns `res` and queues an empty value with `Max-Age=0` and
+`Expires=Thu, 01 Jan 1970 00:00:00 GMT`. The current request's cookies
+remain unchanged.
+
+Browsers identify a cookie by its name and scope. Supply the original path
+(default `/`) and domain. Omit `domain` if the original cookie was host-only.
+The incoming Cookie header does not supply this information. To remove
+same-name cookies at several paths, call the method once per scope.
+
+```js
+app.post("/logout", (_, res) => {
+  res.clearCookie("refreshToken", {
+    path: "/", httpOnly: true, secure: true, sameSite: "strict",
+  }).empty();
+});
+```
+
+This example assumes a host-only cookie set at the root over HTTPS.
+Expiring a browser cookie does not revoke a server-side credential.
+
+The method accepts the same options as `res.cookie()`. It overrides any
+`maxAge` and `expires` data values on a private copy. Accessor properties
+are still rejected. Scope, flags and security prefixes are validated as
+for creation. Supply `secure: true` for `__Secure-`, `__Host-` or
+`sameSite: "none"`. The `__Host-` prefix also requires the root path and
+an omitted domain. Each successful call appends a separate Set-Cookie
+field in helper call order, even for repeated removals.
+
 ## Internal serialization contract
 
 `serializeCookie(name, value, options?)` in `src/http/cookies/serializer.js`
@@ -198,7 +229,7 @@ list or verify the request used HTTPS. Secure cookies require an appropriate
 secure deployment; setting the flag alone does not establish transport security.
 For local HTTP development, do not require a Secure-prefixed cookie. HttpOnly,
 Secure and SameSite are individual controls, not complete authentication or
-CSRF protection. Cookie removal is deferred to Phase 5.
+CSRF protection.
 
 Domain validation is syntactic. Browser scope rules, size/count limits and
 retention policies still apply. No new response size cap is imposed here;

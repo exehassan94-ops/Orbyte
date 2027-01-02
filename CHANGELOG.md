@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add chainable `res.clearCookie()` to expire a cookie at the supplied scope.
+  Deletion overrides lifetime options and enforces cookie security prefixes.
 - Add chainable `res.cookie()` with independent Set-Cookie fields. Preserve
   manual headers and discard pending cookies on entry to error handling.
   Keep validated attributes isolated from inherited properties.
@@ -10,11 +12,8 @@
 
 - Add an internal Set-Cookie serializer with encoded string values, validated
   attributes, millisecond maxAge conversion and security prefix enforcement.
-  Cookie removal is still pending.
-
 - Add an internal dependency-free Cookie parser with a frozen null-prototype
   result, first-valid duplicate policy and conservative percent decoding.
-
 
 - Classify static inventory entries with lstat so regular Windows cloud files are
   served while actual symbolic links and junctions remain excluded.
