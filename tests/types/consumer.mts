@@ -1,7 +1,55 @@
 import { Readable } from "node:stream";
-import { Router, createServer, createStaticHandler, cors, json, logger, type Handler } from "orbyte-server";
+import { Router, createServer, createStaticHandler, cors, json, logger, type CookieOptions, type Handler, type Response } from "orbyte-server";
 
 const app = createServer({ port: 0, limits: { maxBodyBytes: 1024 } });
+const options: CookieOptions = {
+  secure: true, httpOnly: true, sameSite: "none", path: "/app", domain: "example.test",
+  maxAge: 60_000, expires: new Date(),
+};
+app.get("/cookies/:name", (req, res) => {
+  const name: string = req.params.name;
+  const value: string | undefined = req.getCookie(name);
+  const direct: string | undefined = req.cookies[name];
+  const shadowed: string | undefined = req.cookies.toString;
+  res.status(200).cookie(name, value ?? "").clearCookie("old", options)
+    .cookie("theme", "light", options).clearCookie("stale").json({ direct, shadowed });
+
+  // @ts-expect-error Missing cookies require a check.
+  const missing: string = req.cookies.missing;
+  // @ts-expect-error Lookup may return undefined.
+  req.getCookie(name).toUpperCase();
+  // @ts-expect-error Cookie names must be strings.
+  req.getCookie(1);
+  // @ts-expect-error The snapshot cannot be replaced.
+  req.cookies = req.cookies;
+  // @ts-expect-error The snapshot is frozen.
+  req.cookies[name] = "changed";
+  // @ts-expect-error Setting a cookie requires a value.
+  res.cookie(name);
+  // @ts-expect-error Values must be strings.
+  res.cookie(name, 1);
+  // @ts-expect-error Clearing requires a name.
+  res.clearCookie();
+  // @ts-expect-error Clearing takes options as the second argument.
+  res.clearCookie(name, "value");
+  // @ts-expect-error SameSite=None requires secure: true.
+  res.cookie(name, "", { sameSite: "none" });
+  // @ts-expect-error The same security requirement applies to deletion.
+  res.clearCookie(name, { sameSite: "none", secure: false });
+  // @ts-expect-error SameSite values are lowercase.
+  res.cookie(name, "", { sameSite: "Strict" });
+  // @ts-expect-error Lifetime is measured in milliseconds.
+  res.cookie(name, "", { maxAge: "60000" });
+  // @ts-expect-error Expiration requires a Date.
+  res.cookie(name, "", { expires: Date.now() });
+  // @ts-expect-error Unsupported attributes are rejected.
+  res.clearCookie(name, { signed: true });
+});
+
+function chain<T extends Response>(res: T): T {
+  return res.cookie("a", "", { sameSite: "strict" }).clearCookie("b", { sameSite: "lax" });
+}
+
 createServer({ streamBodies: true }).post("/upload", async (req, res) => {
   let bytes = 0;
   if (req.stream) for await (const part of req.stream) {

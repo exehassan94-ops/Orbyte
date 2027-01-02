@@ -53,6 +53,11 @@ try {
     const serve = await api.createStaticHandler("./public");
     app.use((req, res, next) => req.path === "/" ? serve(req, res) : next());
     app.post("/echo", api.json(), (req, res) => res.json(req.body));
+    app.get("/cookies", (req, res) => {
+      res.cookie("theme", req.getCookie("theme"), { sameSite: "lax" })
+        .clearCookie("old", { path: "/app" })
+        .json({ theme: req.cookies.theme });
+    });
     const server = await app.listen();
     try {
       const response = await fetch("http://127.0.0.1:" + server.address.port + "/echo", {
@@ -61,6 +66,15 @@ try {
       });
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { ok: true });
+      const cookies = await fetch("http://127.0.0.1:" + server.address.port + "/cookies", {
+        headers: { Cookie: "theme=dark%20mode" }, signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(cookies.status, 200);
+      assert.deepEqual(await cookies.json(), { theme: "dark mode" });
+      assert.deepEqual(cookies.headers.getSetCookie(), [
+        "theme=dark%20mode; Path=/; SameSite=Lax",
+        "old=; Max-Age=0; Path=/app; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+      ]);
       await writeFile("public/index.html", "नमस्ते");
       await serve.refresh();
       const home = await fetch("http://127.0.0.1:" + server.address.port + "/");

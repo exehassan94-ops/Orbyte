@@ -33,6 +33,14 @@ await app.listen(8080);
 the value before using it. The types describe the API without adding
 runtime validation.
 
+### Cookie types (unreleased)
+
+Both `req.cookies[name]` and `req.getCookie(name)` return `string | undefined`.
+The snapshot is read-only. Check for `undefined` to distinguish a missing
+cookie from an empty string. Both response helpers return `this` and accept
+the exported [CookieOptions type](cookies.md#cookie-options-and-serialization).
+See the [complete cookie example](cookies.md#try-the-cookie-lifecycle).
+
 ## Application
 
 `createServer(options = {})` creates an unbound app with its own router and
@@ -73,6 +81,7 @@ If the startup callback fails, Orbyte closes that listener before rejecting.
 | `headers`, `trailers` | Maps of lowercase names to arrays of strings. |
 | `get(name)`, `getAll(name)` | First value or undefined, and a copy of all values or an empty array. Names are case insensitive. |
 | `is(type)` | Compares Content-Type ignoring case and parameters. |
+| `cookies`, `getCookie(name)` (unreleased) | Lazy frozen cookie snapshot and case-sensitive lookup; missing names return undefined. See [request cookies](cookies.md#request-cookies-unreleased). |
 | `body`, `rawBody` | By default `body` starts as a Buffer. JSON middleware saves the original bytes as `rawBody`. See [streaming uploads](#streaming-uploads). |
 | `close` | True when the client requested closure or the request cap was reached. |
 | `signal` | An AbortSignal triggered by handler timeout, disconnect during dispatch or failed response delivery. Pass it to cancellable work. |
@@ -117,6 +126,8 @@ An explicit Content-Type overrides the body helper default. Both return `res`. I
 
 | Call | Output |
 | --- | --- |
+| `res.cookie(name, value, options?)` (unreleased) | Append a [response cookie](cookies.md#response-cookies-unreleased) before preparation and return `res`. Each call adds a separate Set-Cookie field. |
+| `res.clearCookie(name, options?)` (unreleased) | [Expire a cookie](cookies.md#clearing-cookies-unreleased) at its original path and domain before preparation. Returns `res` and overrides both lifetime options. |
 | `res.send(value, options)` | String as text, Buffer as binary, undefined as empty, otherwise JSON. |
 | `res.text(string, options)`, `res.html(string, options)` | UTF-8 plain text or HTML. Escape untrusted HTML yourself. |
 | `res.json(value, options)` | JSON-serializable data encoded as UTF-8. |

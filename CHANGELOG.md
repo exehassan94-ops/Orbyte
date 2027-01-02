@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Document the [cookie lifecycle](docs/cookies.md#try-the-cookie-lifecycle),
+  local HTTP testing, HTTPS deployment and session security limits.
+
+- Add TypeScript declarations for request and response cookies, including
+  the shared `CookieOptions` type and chainable response methods.
+
+- Add chainable `res.clearCookie()` to expire a cookie at the supplied scope.
+  Deletion overrides lifetime options and enforces cookie security prefixes.
+- Add chainable `res.cookie()` with independent Set-Cookie fields. Preserve
+  manual headers and discard pending cookies on entry to error handling.
+  Keep validated attributes isolated from inherited properties.
+- Add lazy req.cookies and req.getCookie(name) with a frozen snapshot per request,
+  preserving raw header access and isolation across persistent connections.
+
+- Add an internal Set-Cookie serializer with encoded string values, validated
+  attributes, millisecond maxAge conversion and security prefix enforcement.
+- Add an internal dependency-free Cookie parser with a frozen null-prototype
+  result, first-valid duplicate policy and conservative percent decoding.
+
+- Classify static inventory entries with lstat so regular Windows cloud files are
+  served while actual symbolic links and junctions remain excluded.
+
 - Add optional header and body deadlines under the overall request timeout.
 - Limit simultaneous TCP connections per peer with `maxConnectionsPerIp`.
 - Add terminal wildcards and static directory mounts on applications and routers.
