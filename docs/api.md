@@ -118,6 +118,7 @@ An explicit Content-Type overrides the body helper default. Both return `res`. I
 
 | Call | Output |
 | --- | --- |
+| `res.cookie(name, value, options?)` (unreleased) | Append a [response cookie](cookies.md#response-cookies-unreleased) before preparation and return `res`. Each call adds a separate Set-Cookie field. |
 | `res.send(value, options)` | String as text, Buffer as binary, undefined as empty, otherwise JSON. |
 | `res.text(string, options)`, `res.html(string, options)` | UTF-8 plain text or HTML. Escape untrusted HTML yourself. |
 | `res.json(value, options)` | JSON-serializable data encoded as UTF-8. |

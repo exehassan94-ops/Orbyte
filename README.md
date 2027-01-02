@@ -106,9 +106,10 @@ They are **not included in the v0.4.0 npm package**.
   Exact and single-segment parameter routes take priority for the same method.
   [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards-next-release)
 - **Request cookies** expose lazy `req.cookies` and `req.getCookie(name)` access.
-  Each request caches its own frozen collection. Parsing and serialization rules
-  are documented; response cookie helpers are not implemented yet.
-  [Development status](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
+  Each request caches its own frozen collection.
+- **Response cookies** use `res.cookie(name, value, options)`. Chain calls before
+  preparing a reply to send separate Set-Cookie fields. Pass maxAge in milliseconds.
+  [Cookie guide](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
 - **Static inventory** now uses file metadata to distinguish regular Windows cloud
   files from symbolic links and junctions, which remain excluded.
 - **Static mounts** let you serve a trusted directory under a URL prefix with

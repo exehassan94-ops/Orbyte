@@ -94,5 +94,7 @@ export function validateCookie(name, value, options = {}) {
   if (lowerName.startsWith("__host-") && (settings.path !== "/" || settings.domain !== undefined)) {
     throw new TypeError("Host cookie prefix requires Path=/ and no Domain");
   }
-  return { name, value: encoded, ...settings };
+  settings.name = name;
+  settings.value = encoded;
+  return settings;
 }

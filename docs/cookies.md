@@ -1,10 +1,8 @@
 # Native cookies development status
 
-Phase 3 adds `req.cookies` and `req.getCookie(name)` in the development
-checkout. These APIs are not in the published v0.4.0 package. The parser and
-serializer in `src/http/cookies/` remain internal. Response cookie helpers
-(`res.cookie` and `res.clearCookie`) are not implemented yet. Cookie-specific
-TypeScript declarations remain scheduled for Phase 7.
+The development checkout supports `req.cookies`, `req.getCookie(name)` and
+`res.cookie(name, value, options?)`. These APIs are absent from v0.4.0.
+Cookie removal and TypeScript declarations remain pending.
 
 ## Request cookies (unreleased)
 
@@ -102,6 +100,42 @@ drives 2,000 malformed strings plus 2,000 valid encoded-value round trips.
 These bounded checks are regression evidence, not a comprehensive security
 assessment. No external services or third-party parser implementations are used.
 
+## Response cookies (unreleased)
+
+Call `res.cookie(name, value, options?)` before preparing a reply. Each call
+validates and queues one cookie, returns the same response and leaves the
+status unchanged. Middleware and handlers share the queue for that response.
+
+```js
+app.post("/preferences", (_, res) => {
+  res.cookie("theme", "dark")
+    .cookie("language", "en", { maxAge: 604800000, sameSite: "lax" })
+    .status(200).json({ saved: true });
+});
+```
+
+This sends two separate fields, with seven days expressed in seconds on the wire.
+
+```http
+Set-Cookie: theme=dark; Path=/
+Set-Cookie: language=en; Max-Age=604800; Path=/; SameSite=Lax
+```
+
+The [attribute rules](#internal-serialization-contract) below apply to every
+call. If validation throws, previously queued cookies remain intact. Entering
+Orbyte's error middleware resets the queue. Error handlers may set fresh
+cookies. Calls during or after response preparation throw, including after
+a stream has been prepared.
+
+Manual Set-Cookie fields from `setHeader` or final response options come
+first. Helper cookies follow in call order, including same-name cookies at
+different paths. Repeated `setHeader` calls replace only the manual value.
+Supplying Set-Cookie through both manual mechanisms still throws. Arrays
+in response options are copied when merging. No values are comma-joined.
+
+Run `node --test tests/integration/response-cookies.test.js` to check raw
+TCP replies, lifecycle restrictions, malformed inputs and request isolation.
+
 ## Internal serialization contract
 
 `serializeCookie(name, value, options?)` in `src/http/cookies/serializer.js`
@@ -145,7 +179,7 @@ the Host path requirement. Cookie names otherwise remain case-sensitive.
 
 Output order is name/value, Max-Age, Domain, Path, Expires, HttpOnly, Secure,
 SameSite, omitting absent attributes. Input options and Dates are not modified.
-Existing header APIs accept the returned string or an array of strings and
+Response options accept the returned string or an array of strings and
 the HTTP serializer writes separate Set-Cookie lines, including when Expires
 contains a comma. Cookie values must never be comma-joined.
 

@@ -3,6 +3,7 @@ import { binary, empty, html, json, text } from "./response.js";
 import { serializeHead, serializeStreamHead } from "./serializer.js";
 import { prepareStream } from "./response-stream.js";
 import { addRequestHelpers } from "./request.js";
+import { serializeCookie } from "./cookies/serializer.js";
 import { upload } from "./upload.js";
 
 export const beginErrorResponse = Symbol("beginErrorResponse");
@@ -14,6 +15,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
   const legacy = request.version === "1.0";
   let response;
   let selectedStatus;
+  let cookies;
   const fields = new Map();
   const inherited = new Set();
   let state = "open";
@@ -37,7 +39,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
   }
 
   function mergeHeaders(headers = {}) {
-    if (!fields.size) return headers;
+    if (!fields.size && !cookies) return headers;
     if (!headers || typeof headers !== "object" ||
         ![Object.prototype, null].includes(Object.getPrototypeOf(headers))) {
       throw new TypeError("Expected a plain response headers object");
@@ -48,6 +50,15 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
       if (!existing) merged[name] = value;
       else if (key === "vary") merged[existing] += ", " + value;
       else if (!inherited.has(key)) throw new Error("Duplicate response header: " + name);
+    }
+    // Manual fields keep their existing collision rules and precede helper cookies.
+    if (cookies) {
+      const key = Object.keys(merged).find(name => name.toLowerCase() === "set-cookie");
+      if (key === undefined) merged["Set-Cookie"] = cookies;
+      else {
+        const manual = merged[key];
+        merged[key] = Array.isArray(manual) ? [...manual, ...cookies] : [manual, ...cookies];
+      }
     }
     return merged;
   }
@@ -80,6 +91,7 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
         if (key === "vary" || key.startsWith("access-control-")) inherited.add(key);
         else fields.delete(key);
       }
+      cookies = undefined;
       selectedStatus = 500;
     },
     get prepared() { return response !== undefined; },
@@ -91,6 +103,15 @@ export async function respond(handler, request, socket, timeoutMs, controller) {
       }
       if (![301, 302, 303, 307, 308].includes(status)) throw new RangeError("Invalid redirect status");
       reply.empty({ status, headers: { Location: location } });
+    },
+    cookie(name, value, options) {
+      requireOpen();
+      const field = serializeCookie(name, value, options);
+      // An options Proxy can run application code during validation.
+      requireOpen();
+      cookies ??= [];
+      cookies.push(field);
+      return reply;
     },
     setHeader(name, value) {
       requireOpen();
