@@ -1,9 +1,46 @@
 # Native cookies development status
 
-Phases 1 and 2 add an internal, dependency-free parser and serializer in
-`src/http/cookies/`. They are not package exports and are not yet connected
-to request or response helpers. `req.cookies`, `req.getCookie`, `res.cookie`
-and `res.clearCookie` are not implemented. Request integration is Phase 3.
+Phase 3 adds `req.cookies` and `req.getCookie(name)` in the development
+checkout. These APIs are not in the published v0.4.0 package. The parser and
+serializer in `src/http/cookies/` remain internal. Response cookie helpers
+(`res.cookie` and `res.clearCookie`) are not implemented yet. Cookie-specific
+TypeScript declarations remain scheduled for Phase 7.
+
+## Request cookies (unreleased)
+
+Cookie parsing is built into the request API; no middleware is required.
+
+```js
+app.get("/preferences", (req, res) => {
+  const theme = req.getCookie("theme");
+  res.json({ theme: theme === "dark" ? "dark" : "light" });
+});
+```
+
+`req.cookies` returns a frozen null-prototype object. `req.getCookie(name)`
+returns the same collection's value or undefined for a missing name. Names
+are case-sensitive, unlike HTTP header names. The lookup requires a string;
+other types throw TypeError without coercion. Empty string lookups return
+undefined. Cookie values are untrusted; validate them before use.
+
+Both APIs share one lazy cache per request. The first access reads all
+current Cookie header fields in arrival order and applies the parsing policy
+below. Subsequent access returns the same snapshot, even if application code
+later changes or replaces req.headers. Changes made before first access are
+reflected. Requests without Cookie fields receive their own frozen empty
+collection. No parsed collection is shared across connections, pipelined
+requests or simultaneous handlers.
+
+The cookies property has no setter and cannot be redefined. It is
+non-enumerable: object spreads and JSON serialization do not trigger cookie
+parsing through this property. This does not make a request safe to log;
+req.headers can still contain credentials. The raw headers Map, get(), getAll()
+and is() retain their existing behavior. Cookie trailers are not read.
+
+Helpers are available before global middleware, including for streaming
+uploads before body completion. Middleware and route handlers share the
+snapshot. Malformed cookie pairs are handled by the parser policy below;
+HTTP header syntax and size failures still reject before handler dispatch.
 
 ## Internal parsing contract
 
@@ -53,7 +90,7 @@ comma-joined. Cookie trailers remain prohibited by the HTTP parser.
 Processing and result storage grow linearly with supplied input. There is no
 global cache, no implicit input conversion and no additional fixed header
 limit. Direct internal callers are responsible for supplying bounded input.
-Normal requests incur no cookie parsing yet; lazy integration is Phase 3.
+Requests that never access cookies or getCookie do not parse Cookie fields.
 
 ## Verification
 
@@ -143,3 +180,11 @@ Run `node --test tests/protocol/cookie-serializer.test.js` for serializer
 checks, including local raw TCP responses, attribute injection, prefix rules,
 type coercion, boundary values, 3,000 deterministic malformed option sets and
 1,000 candidate Unicode round trips (surrogate code points are skipped).
+
+## Request integration verification
+
+Run `node --test tests/integration/request-cookies.test.js` and `npm test`.
+Checks cover lazy access, stable snapshots, unchanged header APIs, read-only
+collections, missing and malformed cookies, 16 overlapping requests, sequential
+keep-alive reuse, pipelining, streaming uploads and header-limit rejection.
+A fixed seed drives 128 malformed Cookie fields through a local TCP pipeline.

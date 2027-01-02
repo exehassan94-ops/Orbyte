@@ -2,13 +2,16 @@
 
 ## Unreleased
 
+- Add lazy req.cookies and req.getCookie(name) with a frozen snapshot per request,
+  preserving raw header access and isolation across persistent connections.
+
 - Add an internal Set-Cookie serializer with encoded string values, validated
   attributes, millisecond maxAge conversion and security prefix enforcement.
-  Public cookie helpers remain unimplemented.
+  Response cookie helpers remain unimplemented.
 
 - Add an internal dependency-free Cookie parser with a frozen null-prototype
   result, first-valid duplicate policy and conservative percent decoding.
-  Public request and response cookie helpers are not implemented yet.
+  Request integration is available; response helpers remain unimplemented.
 
 - Classify static inventory entries with lstat so regular Windows cloud files are
   served while actual symbolic links and junctions remain excluded.

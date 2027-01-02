@@ -105,9 +105,9 @@ They are **not included in the v0.4.0 npm package**.
   `a/b` from `/files/a/b` in `req.params.path`. Use `/*` for a fallback.
   Exact and single-segment parameter routes take priority for the same method.
   [Matching rules](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/routing.md#wildcards-next-release)
-- **Cookie groundwork** adds internal parsing and validated serialization.
-  It defines decoding and duplicate-name rules, millisecond maxAge and security
-  attribute checks. Public cookie helpers are not implemented yet.
+- **Request cookies** expose lazy `req.cookies` and `req.getCookie(name)` access.
+  Each request caches its own frozen collection. Parsing and serialization rules
+  are documented; response cookie helpers are not implemented yet.
   [Development status](https://github.com/exehassan94-ops/Orbyte/blob/main/docs/cookies.md)
 - **Static inventory** now uses file metadata to distinguish regular Windows cloud
   files from symbolic links and junctions, which remain excluded.
